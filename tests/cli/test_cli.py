@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -29,7 +30,8 @@ def test_init_creates_home_token_and_database(home: Path) -> None:
     r = runner.invoke(main.app, ["init"])
     assert r.exit_code == 0, r.output
     assert "token     created" in r.output and "schema 0001" in r.output
-    assert (home / "token").stat().st_mode & 0o777 == 0o600 and (home.stat().st_mode & 0o777) == 0o700
+    if os.name != "nt":  # Windows has no Unix permission bits
+        assert (home / "token").stat().st_mode & 0o777 == 0o600 and (home.stat().st_mode & 0o777) == 0o700
     again = runner.invoke(main.app, ["init"])
     assert "token     kept" in again.output
 

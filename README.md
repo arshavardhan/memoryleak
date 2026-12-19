@@ -14,7 +14,8 @@ memoryleak serve          # API + dashboard; prints http://127.0.0.1:8000/#token
 ```
 
 Set `LLM_API_KEY` in `.env` first (see `.env.example`), or run fully offline with Ollama:
-`bash scripts/setup_ollama.sh` (pinned versions and every setting: [docs/ollama.md](docs/ollama.md)). Then run the demo from another terminal, or from the dashboard:
+`scripts\setup_ollama.ps1` on Windows or `bash scripts/setup_ollama.sh` on macOS/Linux (pinned
+versions and every setting: [docs/ollama.md](docs/ollama.md)). Then run the demo from another terminal, or from the dashboard:
 
 ```bash
 memoryleak run-demo                                  # healthy run

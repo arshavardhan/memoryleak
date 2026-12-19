@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import stat
 from pathlib import Path
 
@@ -63,6 +64,7 @@ def test_llm_not_configured_without_key_or_url(monkeypatch: pytest.MonkeyPatch) 
     assert Settings(_env_file=None).llm_configured is False  # type: ignore[call-arg]
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Windows has no Unix permission bits")
 def test_ensure_home_creates_700(tmp_path: Path) -> None:
     home = tmp_path / "h"
     home.mkdir(mode=0o755)

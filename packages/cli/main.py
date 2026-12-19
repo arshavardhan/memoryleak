@@ -21,6 +21,15 @@ app = typer.Typer(
 )
 
 
+@app.callback()
+def _utf8_output() -> None:
+    """Explanations contain arrows (→); redirected output on Windows defaults to cp1252."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None and (getattr(stream, "encoding", "") or "").lower() not in ("utf-8", "utf8"):
+            reconfigure(encoding="utf-8", errors="replace")
+
+
 def _settings() -> Settings:
     try:
         return Settings()

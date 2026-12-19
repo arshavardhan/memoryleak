@@ -1,6 +1,18 @@
 # Running MEMORY LEAK on a local Ollama
 
-Fully offline: no API key, no cloud. One command on macOS/Linux:
+Fully offline: no API key, no cloud. One command.
+
+**Windows** (PowerShell, from the repo folder):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\setup_ollama.ps1
+powershell -ExecutionPolicy Bypass -File scripts\setup_ollama.ps1 -ChatModel qwen2.5:3b   # 8 GB RAM or no GPU
+```
+
+If Ollama is already installed, the script keeps your version and says so; add
+`-InstallPinnedOllama` to install 0.40.21.
+
+**macOS/Linux:**
 
 ```bash
 bash scripts/setup_ollama.sh                          # 16 GB RAM, Apple Silicon or a GPU
@@ -90,7 +102,7 @@ args = ["mcp"]
 env = { MEMORY_LEAK_HOME = "~/.memoryleak-ollama", LLM_BASE_URL = "http://localhost:11434/v1", LLM_API_KEY = "ollama", CHAT_MODEL = "qwen2.5:7b", EMBEDDING_MODEL = "nomic-embed-text:v1.5", EMBEDDING_DIMENSIONS = "768" }
 ```
 
-## Manual steps (Windows, or if you prefer)
+## Manual steps (if you prefer)
 
 1. Install Ollama 0.40.21 from <https://github.com/ollama/ollama/releases/tag/v0.40.21>
    (`OllamaSetup.exe` on Windows; on Linux:

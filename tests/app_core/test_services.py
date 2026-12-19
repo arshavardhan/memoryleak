@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -129,7 +130,9 @@ def test_initialize_token_and_doctor(tmp_path: Path) -> None:
     report = initialize(s)
     assert report.token_created and report.schema_revision == "0001" and report.pricing_seeded == 0
     token = read_token(s)
-    assert token and len(token) >= 43 and (s.token_path.stat().st_mode & 0o777) == 0o600
+    assert token and len(token) >= 43
+    if os.name != "nt":  # Windows has no Unix permission bits
+        assert (s.token_path.stat().st_mode & 0o777) == 0o600
     assert initialize(s).token_created is False and read_token(s) == token
     rotated, created = create_token(s, rotate=True)
     assert created and rotated != token and token_matches(rotated, rotated) and not token_matches(rotated, token)
