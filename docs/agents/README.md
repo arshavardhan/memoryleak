@@ -13,15 +13,13 @@ Shared fixture runs for the frontend: `tests/fixtures/runs/*.json` (`index.json`
 holds `run`, `events`, `dependencies` and `expected.{root_cause, graph, replay, analytics}` exactly
 as the API returns them. IDs and timestamps are normalised (stable across regenerations; durations
 are synthetic: 100 ms per event, 40 ms per span). Regenerate with
-`PYTHONPATH=packages:stubs/backend:tests/support python scripts/generate_fixture_runs.py`.
+`python scripts/generate_fixture_runs.py`.
 
 ## Run the checks
 
 ```bash
-pip install -r tools/agents-dev/requirements-agents.txt
-tools/agents-dev/check.sh                       # ruff, mypy --strict, import-linter, pytest
-# real provider (needs LLM_API_KEY, or LLM_BASE_URL=http://localhost:11434/v1 for Ollama):
-PYTHONPATH=packages:stubs/backend:tests/support pytest -c tools/agents-dev/pytest.ini -m integration
+pre-commit run --all-files      # ruff, mypy --strict, import-linter, pytest
+pytest -m integration           # real provider (LLM_API_KEY, or LLM_BASE_URL for Ollama)
 ```
 
 ## Definition of done
@@ -35,4 +33,4 @@ PYTHONPATH=packages:stubs/backend:tests/support pytest -c tools/agents-dev/pytes
 - [x] Graph, replay and analytics are pure, depend only on `shared`, and never invent data
 - [x] Shared fixture runs committed for the frontend; mypy strict and import-linter green
 
-Merging with the backend: read [integration-notes.md](integration-notes.md) first.
+Integration record and open contract questions: [integration-notes.md](integration-notes.md).

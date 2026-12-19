@@ -1,0 +1,44 @@
+# MEMORY LEAK — the black box for AI agents
+
+Records multi-agent LangGraph runs as linked events, traces facts through its own memory engine,
+finds the earliest evidenced failure (confirmed or suspected) and everything it affected, replays
+runs with no LLM calls, and injects controlled faults into sandbox runs. Local only: one SQLite
+file, a dashboard on `127.0.0.1`, a CLI and an MCP server for Claude Code, Cursor and Codex.
+
+## Quickstart (Python 3.11+, no Docker)
+
+```bash
+pip install -e .          # in a virtualenv
+memoryleak init           # home (700), local token (600), database, migrations
+memoryleak serve          # API + dashboard; prints http://127.0.0.1:8000/#token=…
+```
+
+Set `LLM_API_KEY` (or `LLM_BASE_URL=http://localhost:11434/v1` for Ollama) in `.env` first; see
+`.env.example`. Then run the demo from another terminal, or from the dashboard:
+
+```bash
+memoryleak run-demo                                  # healthy run
+memoryleak run-demo --fault memory_poison:research   # sandbox run; prints the root cause
+memoryleak doctor                                    # checks and fixes
+claude mcp add memory-leak -- memoryleak mcp         # ask "why did the last run fail?"
+```
+
+The dashboard is the frontend builder's `apps/web` (`cd apps/web && npm ci && npm run build`);
+until it is built, `/` shows a short notice and the API reference is at `/api/docs`.
+
+## Docs
+
+[Contract](docs/contracts.md) · [HLD](docs/design/hld.md) · [LLD](docs/design/lld.md) ·
+[ADRs](docs/adr) · [REST/WebSocket API](docs/api.md) · [MCP](docs/mcp.md) ·
+[AI agents section](docs/agents/README.md) · [Demo script](docs/agents/demo-script.md) ·
+[Roadmap](docs/roadmap.md)
+
+## Development
+
+```bash
+pip install -r requirements.lock && pip install --no-deps -e .
+pre-commit install            # ruff, mypy --strict, import-linter, pytest (+ frontend hooks)
+pytest                        # unit, integration-per-boundary and e2e; never calls an LLM
+pytest -m integration         # real provider checks (needs a key)
+python scripts/reset_demo.py  # delete demo runs and sandbox memory, keep the baseline scope
+```

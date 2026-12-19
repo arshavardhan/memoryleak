@@ -104,28 +104,35 @@ class RunRepository(Protocol):
     def finish(self, run_id: UUID, status: RunStatus) -> None: ...
     def set_root_cause(self, run_id: UUID, report: RootCauseReport) -> None: ...
 
+
 class EventRepository(Protocol):
-    def append(self, event: Event) -> Event: ...                 # assigns sequence, writes dependencies
+    def append(self, event: Event) -> Event: ...  # assigns sequence, writes dependencies
     def list(self, run_id: UUID, after_sequence: int | None = None) -> list[Event]: ...
     def get(self, event_id: UUID) -> Event | None: ...
     def dependencies(self, run_id: UUID) -> list[Dependency]: ...
     def add_flag(self, event_id: UUID, flag: str, reason: str) -> Event: ...
 
+
 class PricingRepository(Protocol):
     def get(self, model_name: str) -> Pricing | None: ...
 
-class MemoryRepository(Protocol):        # implemented by memory (SQLite) and memory (in-memory)
-    def upsert_version(self, scope: Scope, fact_key: str, content: str, embedding: list[float],
-                       meta: VersionMeta) -> FactVersion: ...
+
+class MemoryRepository(Protocol):  # implemented by memory (SQLite) and memory (in-memory)
+    def upsert_version(
+        self, scope: Scope, fact_key: str, content: str, embedding: list[float], meta: VersionMeta
+    ) -> FactVersion: ...
     def active_version(self, scope: Scope, fact_key: str) -> FactVersion | None: ...
     def vector_search(self, scope: Scope, embedding: list[float], k: int) -> list[tuple[FactVersion, int]]: ...
     def keyword_search(self, scope: Scope, query: str, k: int) -> list[tuple[FactVersion, int]]: ...
     def history(self, scope: Scope, fact_id: UUID) -> list[FactVersion]: ...
     def log_activity(self, activity: MemoryActivity) -> None: ...
 
+
 class ChatModel(Protocol):
     def complete_json(self, messages: list[dict], schema: type[BaseModel]) -> tuple[BaseModel, Usage | None, str]: ...
+
     # returns (validated output, usage or None, model name); records an llm_call event via observability
+
 
 class EmbeddingProvider(Protocol):
     @property
@@ -133,6 +140,7 @@ class EmbeddingProvider(Protocol):
     @property
     def dimensions(self) -> int: ...
     def embed(self, texts: list[str]) -> list[list[float]]: ...
+
 
 class EventRecorder(Protocol):
     def record(self, event: Event) -> Event: ...
@@ -203,35 +211,56 @@ Python 3.11+. Every folder under `packages/` is importable by its own name. All 
 
 ```python
 class EventType(str, Enum):
-    RUN_STARTED = "run_started"; RUN_COMPLETED = "run_completed"
-    AGENT_STARTED = "agent_started"; AGENT_COMPLETED = "agent_completed"
-    LLM_CALL = "llm_call"; TOOL_CALL = "tool_call"; STATE_UPDATE = "state_update"
-    MEMORY_SAVE = "memory_save"; MEMORY_SEARCH = "memory_search"
-    VALIDATION_RESULT = "validation_result"; INJECTED_FAULT = "injected_fault"; ERROR = "error"
+    RUN_STARTED = "run_started"
+    RUN_COMPLETED = "run_completed"
+    AGENT_STARTED = "agent_started"
+    AGENT_COMPLETED = "agent_completed"
+    LLM_CALL = "llm_call"
+    TOOL_CALL = "tool_call"
+    STATE_UPDATE = "state_update"
+    MEMORY_SAVE = "memory_save"
+    MEMORY_SEARCH = "memory_search"
+    VALIDATION_RESULT = "validation_result"
+    INJECTED_FAULT = "injected_fault"
+    ERROR = "error"
+
 
 class EventStatus(str, Enum):
-    STARTED = "started"; SUCCEEDED = "succeeded"; FAILED = "failed"; FLAGGED = "flagged"
+    STARTED = "started"
+    SUCCEEDED = "succeeded"
+    FAILED = "failed"
+    FLAGGED = "flagged"
+
 
 class Usage(BaseModel):
-    input_tokens: int | None = None; output_tokens: int | None = None; total_tokens: int | None = None
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+    total_tokens: int | None = None
+
 
 class Event(BaseModel):
     event_id: UUID
     schema_version: Literal["1.0"] = "1.0"
-    run_id: UUID; project_id: str; trace_id: UUID
-    sequence: int | None = None             # assigned by EventRepository.append, 1..n per run
-    parent_event_id: UUID | None = None     # structure: run → agent → llm/tool/memory
-    caused_by_event_ids: list[UUID] = []    # data flow: events whose output this one consumed
-    event_type: EventType; status: EventStatus
-    agent_name: str | None = None           # "planner" | "research" | "analysis" | "validator"
+    run_id: UUID
+    project_id: str
+    trace_id: UUID
+    sequence: int | None = None  # assigned by EventRepository.append, 1..n per run
+    parent_event_id: UUID | None = None  # structure: run → agent → llm/tool/memory
+    caused_by_event_ids: list[UUID] = []  # data flow: events whose output this one consumed
+    event_type: EventType
+    status: EventStatus
+    agent_name: str | None = None  # "planner" | "research" | "analysis" | "validator"
     node_name: str | None = None
-    started_at: datetime; ended_at: datetime | None = None
-    input_payload: dict | None = None       # redacted and size-limited before storage
+    started_at: datetime
+    ended_at: datetime | None = None
+    input_payload: dict | None = None  # redacted and size-limited before storage
     output_payload: dict | None = None
-    tool_name: str | None = None; model_name: str | None = None
-    usage: Usage | None = None              # None = unavailable, never 0 by default
-    error_type: str | None = None; error_message: str | None = None
-    flags: list[str] = []                   # "schema_invalid" "tool_exception" "validation_failed" "injected" "manual"
+    tool_name: str | None = None
+    model_name: str | None = None
+    usage: Usage | None = None  # None = unavailable, never 0 by default
+    error_type: str | None = None
+    error_message: str | None = None
+    flags: list[str] = []  # "schema_invalid" "tool_exception" "validation_failed" "injected" "manual"
     is_injected: bool = False
     metadata: dict = {}
 ```
@@ -265,15 +294,31 @@ Other shared models: `Run` (`run_id, project_id, task, status: running|succeeded
 
 ```python
 class Scope(BaseModel):
-    project_id: str; user_id: str | None = None
+    project_id: str
+    user_id: str | None = None
+
 
 class FactVersion(BaseModel):
-    fact_id: UUID; version_id: UUID; fact_key: str; version: int; content: str; metadata: dict
-    is_active: bool; created_by_agent: str | None; source_run_id: UUID | None
-    source_event_id: UUID | None; embedding_model: str | None; created_at: datetime
+    fact_id: UUID
+    version_id: UUID
+    fact_key: str
+    version: int
+    content: str
+    metadata: dict
+    is_active: bool
+    created_by_agent: str | None
+    source_run_id: UUID | None
+    source_event_id: UUID | None
+    embedding_model: str | None
+    created_at: datetime
+
 
 class SearchResult(BaseModel):
-    fact: FactVersion; score: float; vector_rank: int | None; keyword_rank: int | None
+    fact: FactVersion
+    score: float
+    vector_rank: int | None
+    keyword_rank: int | None
+
 
 class MemoryService(Protocol):
     def save_fact(self, scope: Scope, fact_key: str, content: str, metadata: dict | None = None) -> FactVersion: ...
@@ -289,44 +334,103 @@ class MemoryService(Protocol):
 
 ```python
 class FaultKind(str, Enum):
-    WRONG_OUTPUT = "wrong_output"; TOOL_ERROR = "tool_error"; CORRUPT_STATE = "corrupt_state"
-    VALIDATION_FAILURE = "validation_failure"; MEMORY_POISON = "memory_poison"
+    WRONG_OUTPUT = "wrong_output"
+    TOOL_ERROR = "tool_error"
+    CORRUPT_STATE = "corrupt_state"
+    VALIDATION_FAILURE = "validation_failure"
+    MEMORY_POISON = "memory_poison"
+
 
 class FaultSpec(BaseModel):
-    kind: FaultKind; target_agent: Literal["planner", "research", "analysis", "validator"]; params: dict = {}
+    kind: FaultKind
+    target_agent: Literal["planner", "research", "analysis", "validator"]
+    params: dict = {}
 
-class FaultPlan:   # built by FaultPlan.from_specs(specs); each kind is a registered FaultHandler class
+
+class FaultPlan:  # built by FaultPlan.from_specs(specs); each kind is a registered FaultHandler class
     def before_tool(self, agent: str, tool_name: str) -> None: ...
     def transform_output(self, agent: str, output: dict) -> dict: ...
     def transform_state(self, agent: str, update: dict) -> dict: ...
     def transform_memory_fact(self, agent: str, fact_key: str, content: str) -> str: ...
     def force_validation_failure(self, agent: str) -> bool: ...
+
+
 # A hook that changes something records `injected_fault` (kind, target_agent, original_value,
 # injected_value) and marks the altered step injected. An empty plan changes nothing.
 
+
 class RootCauseReport(BaseModel):
-    run_id: UUID; root_cause_event_id: UUID | None; confidence: Literal["confirmed", "suspected", "none"]
-    reason: str; evidence: list[str]; affected_event_ids: list[UUID]; impact_path: list[UUID]
+    run_id: UUID
+    root_cause_event_id: UUID | None
+    confidence: Literal["confirmed", "suspected", "none"]
+    reason: str
+    evidence: list[str]
+    affected_event_ids: list[UUID]
+    impact_path: list[UUID]
+
 
 class GraphNode(BaseModel):
-    id: str; event_id: UUID; kind: Literal["agent", "tool", "memory_save", "memory_search", "validation", "fault"]
-    label: str; agent_name: str | None; status: EventStatus; sequence: int; flags: list[str]
-    is_root_cause: bool; on_impact_path: bool; is_injected: bool; llm_calls: int; tokens: int | None
+    id: str
+    event_id: UUID
+    kind: Literal["agent", "tool", "memory_save", "memory_search", "validation", "fault"]
+    label: str
+    agent_name: str | None
+    status: EventStatus
+    sequence: int
+    flags: list[str]
+    is_root_cause: bool
+    on_impact_path: bool
+    is_injected: bool
+    llm_calls: int
+    tokens: int | None
+
 
 class GraphEdge(BaseModel):
-    id: str; source: str; target: str; kind: Literal["parent", "consumed"]; on_impact_path: bool
+    id: str
+    source: str
+    target: str
+    kind: Literal["parent", "consumed"]
+    on_impact_path: bool
 
-class RunGraph(BaseModel): nodes: list[GraphNode]; edges: list[GraphEdge]
-class ReplayStep(BaseModel): index: int; event: Event; state_snapshot: dict
-class ReplayTimeline(BaseModel): run_id: UUID; mode: Literal["recorded"] = "recorded"; steps: list[ReplayStep]
+
+class RunGraph(BaseModel):
+    nodes: list[GraphNode]
+    edges: list[GraphEdge]
+
+
+class ReplayStep(BaseModel):
+    index: int
+    event: Event
+    state_snapshot: dict
+
+
+class ReplayTimeline(BaseModel):
+    run_id: UUID
+    mode: Literal["recorded"] = "recorded"
+    steps: list[ReplayStep]
+
 
 class AgentMetrics(BaseModel):
-    agent_name: str; duration_ms: int | None; llm_calls: int; tool_calls: int; retries: int
-    input_tokens: int | None; output_tokens: int | None; estimated_cost_usd: float | None; tool_latency_ms: int | None
+    agent_name: str
+    duration_ms: int | None
+    llm_calls: int
+    tool_calls: int
+    retries: int
+    input_tokens: int | None
+    output_tokens: int | None
+    estimated_cost_usd: float | None
+    tool_latency_ms: int | None
+
 
 class RunAnalytics(BaseModel):
-    run_id: UUID; duration_ms: int | None; input_tokens: int | None; output_tokens: int | None
-    estimated_cost_usd: float | None; pricing_version: str | None; per_agent: list[AgentMetrics]
+    run_id: UUID
+    duration_ms: int | None
+    input_tokens: int | None
+    output_tokens: int | None
+    estimated_cost_usd: float | None
+    pricing_version: str | None
+    per_agent: list[AgentMetrics]
+
 
 # Pure functions (no I/O; app_core loads the data and passes it in):
 def analyze_run(run: Run, events: list[Event], deps: list[Dependency]) -> RootCauseReport: ...
@@ -334,8 +438,11 @@ def build_graph(events: list[Event], deps: list[Dependency], report: RootCauseRe
 def build_replay(run: Run, events: list[Event]) -> ReplayTimeline: ...
 def run_analytics(run: Run, events: list[Event], pricing: Callable[[str], Pricing | None]) -> RunAnalytics: ...
 
+
 # Runtime entry point (agent_runtime):
 def run_workflow(run_id: UUID, deps: RuntimeDeps) -> None: ...
+
+
 # RuntimeDeps = (runs: RunRepository, chat: ChatModel, memory: MemoryService). Reads task and faults
 # from the run; start_run; graph.invoke with trace_config; finish_run. Status failed if the Validator
 # fails or any node raised. Never raises to the caller: a crash becomes an `error` event.

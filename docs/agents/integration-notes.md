@@ -1,27 +1,13 @@
-# AI agents ↔ backend: merge guide and open contract questions
+# AI agents ↔ backend: integration record and open contract questions
 
-Branch: `agents/core`. Owner: AI agents builder. Read this before merging into `main`.
+How the AI-agent packages meet the backend, and the questions still open for the team.
 
-The backend was built on another machine, so the agent packages were built against the contract
-using **dev-only stand-ins** in `stubs/backend/` (`shared`, `observability`). Nothing in
-`packages/` is a copy of backend code.
+## 1. Status: merged into `backend/core`
 
-## 1. Merge checklist
-
-1. Merge `backend/…` first, then `agents/core`.
-2. **Delete `stubs/backend/`** — the backend's real `packages/shared` and `packages/observability` win.
-3. Make sure the backend's packages provide everything in sections 2 and 3 below (names and behaviour).
-   If any differ, tell the AI agents builder; do not edit `packages/agent_runtime|memory|…` to fit.
-4. Fold `tools/agents-dev/*` into the root config, then delete the folder:
-   - `requirements-agents.txt` → `pyproject.toml` dependencies (+ lock file)
-   - `pytest.ini` → `[tool.pytest.ini_options]` (keep the `integration` marker and `-m "not integration"`;
-     add `tests/support` to `pythonpath`)
-   - `importlinter.ini` → `.importlinter` (the 4 extra contracts are agent-specific and should stay)
-   - `ruff.toml`, `mypy.ini` → whatever the backend already has (`[mypy-numpy.*] follow_imports = skip`
-     is needed because numpy's stubs use 3.12-only syntax under `python_version = 3.11`)
-5. `docs/contracts.md`, `docs/design/hld.md`, `docs/design/lld.md`: if the backend committed them first,
-   **keep the backend's copies** (the rule is "first builder copies").
-6. Run `pre-commit` and the full suite; all agent tests must still pass against the real backend.
+The stand-ins were promoted to the real `packages/shared` and `packages/observability`, the dev
+tooling was folded into `pyproject.toml`, `.importlinter` and `.pre-commit-config.yaml`, and the
+agent packages now run against the real event store, migrations and composition root. The
+signatures below are recorded in `docs/adr/0002-agent-runtime-tracing-extensions.md`.
 
 ## 2. Observability API the agents use (please implement exactly)
 
@@ -43,8 +29,8 @@ The contract lists the SDK names but not their signatures. The agents rely on th
 | `InMemoryRecorder`, `get_recorder`, `set_recorder` | as in the stand-in |
 
 Payloads are made JSON-safe and passed through `redact()` before the recorder sees them.
-The stand-in's implementation (`stubs/backend/observability/__init__.py`, about 500 lines) is a working
-reference the backend may reuse.
+The implementation is `packages/observability/__init__.py`; it is the
+single place the linking rules live.
 
 ## 3. Shared definitions the agents assume
 
@@ -52,7 +38,7 @@ reference the backend may reuse.
 - `AgentName = Literal["planner","research","analysis","validator"]` used by `FaultSpec.target_agent`.
 - **Not defined in the contract** (please confirm or replace): `VersionMeta` (`created_by_agent`,
   `source_run_id`, `source_event_id`, `embedding_model`, `metadata`) and `MemoryActivity` (one
-  `memory_activities` row). See `stubs/backend/shared/models.py`.
+  `memory_activities` row). See `packages/shared/models.py`.
 - `shared.errors`: `MemoryLeakError` with class attribute `event_flags: tuple[str, ...]`,
   `ProviderError`, `SchemaInvalidError` (`event_flags = ("schema_invalid",)`), `ValidationError`.
   `memory.EmbeddingError` subclasses `ProviderError`.
@@ -64,7 +50,7 @@ from agent_runtime import OpenAICompatibleChatModel, RuntimeDeps, run_workflow
 from causal_analysis import analyze_run, build_graph
 from memory import make_memory_service
 
-memory = make_memory_service(settings, engine, recorder)          # SQLite or in-memory per MEMORY_BACKEND
+memory = make_memory_service(settings, engine, recorder)  # SQLite or in-memory per MEMORY_BACKEND
 chat = OpenAICompatibleChatModel.from_settings(settings)
 runtime = RuntimeDeps(runs=run_repo, chat=chat, memory=memory)
 
