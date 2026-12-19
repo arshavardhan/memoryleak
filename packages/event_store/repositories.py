@@ -54,6 +54,8 @@ def _row_to_run(m: Any) -> Run:
         started_at=datetime.fromisoformat(m["started_at"]),
         ended_at=_dt(m["ended_at"]),
         root_cause=RootCauseReport.model_validate_json(m["root_cause"]) if m["root_cause"] else None,
+        require_approval=bool(m.get("require_approval") or 0),
+        awaiting_approval=bool(m.get("awaiting_approval") or 0),
     )
 
 
@@ -61,15 +63,18 @@ class SqlRunRepository:
     def __init__(self, engine: Engine) -> None:
         self._engine = engine
 
-    def create(self, project_id: str, task: str, faults: list[FaultSpec], is_sandbox: bool) -> UUID:
+    def create(
+        self, project_id: str, task: str, faults: list[FaultSpec], is_sandbox: bool, *, require_approval: bool = False
+    ) -> UUID:
         run_id = uuid4()
         with write_transaction(self._engine) as c:
             c.execute(
                 text(
-                    "INSERT INTO runs (id, project_id, task, status, is_sandbox, faults, started_at) "
-                    "VALUES (:id, :project_id, :task, 'running', :is_sandbox, :faults, :started_at)"
+                    "INSERT INTO runs (id, project_id, task, status, is_sandbox, faults, started_at, require_approval) "
+                    "VALUES (:id, :project_id, :task, 'running', :is_sandbox, :faults, :started_at, :require_approval)"
                 ),
                 {
+                    "require_approval": int(require_approval),
                     "id": str(run_id),
                     "project_id": project_id,
                     "task": task,
@@ -98,6 +103,15 @@ class SqlRunRepository:
             run_id,
             "UPDATE runs SET status = :status, ended_at = :ended_at WHERE id = :id",
             {"status": status.value, "ended_at": _now().isoformat()},
+        )
+
+    def set_awaiting_approval(self, run_id: UUID, awaiting: bool) -> None:
+        self._update(run_id, "UPDATE runs SET awaiting_approval = :a WHERE id = :id", {"a": int(awaiting)})
+
+    def reopen(self, run_id: UUID) -> None:
+        """Back to running (a resumed run): clears the end time and the stale root cause."""
+        self._update(
+            run_id, "UPDATE runs SET status = 'running', ended_at = NULL, root_cause = NULL WHERE id = :id", {}
         )
 
     def set_root_cause(self, run_id: UUID, report: RootCauseReport) -> None:

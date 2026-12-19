@@ -1,6 +1,8 @@
 # MEMORY LEAK — the black box for AI agents
 
-Records multi-agent LangGraph runs as linked events, traces facts through its own memory engine,
+Records multi-agent LangGraph runs as linked events (a validated graph: a deterministic gate after
+every step with one retry and feedback, parallel research, optional human approval, resume after a
+crash), traces facts through its own memory engine,
 finds the earliest evidenced failure (confirmed or suspected) and everything it affected, replays
 runs with no LLM calls, and injects controlled faults into sandbox runs. Local only: one SQLite
 file, a dashboard on `127.0.0.1`, a CLI and an MCP server for Claude Code, Cursor and Codex.
@@ -20,6 +22,9 @@ versions and every setting: [docs/ollama.md](docs/ollama.md)). Then run the demo
 ```bash
 memoryleak run-demo                                  # healthy run
 memoryleak run-demo --fault memory_poison:research   # sandbox run; prints the root cause
+memoryleak run-demo --require-approval               # pauses before the validator
+memoryleak approve <run_id>                          # or: --reject --note "why"
+memoryleak resume latest                             # continue a crashed run from its checkpoint
 memoryleak score latest                              # 0-100 scorecard for the last run
 memoryleak eval                                      # benchmark: 5 healthy + every fault, pass/fail
 memoryleak doctor                                    # checks and fixes

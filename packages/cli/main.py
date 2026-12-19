@@ -110,17 +110,67 @@ def run_demo(
     fault: Annotated[list[str] | None, typer.Option("--fault", help="kind:agent, repeatable")] = None,
     task: Annotated[str | None, typer.Option(help="Override the demo task.")] = None,
     wait: Annotated[bool, typer.Option(help="Wait for the run and print the explanation.")] = True,
+    require_approval: Annotated[
+        bool, typer.Option(help="Pause before the validator until `memoryleak approve` decides.")
+    ] = False,
 ) -> None:
-    """Run the four-agent demo (a sandbox run when --fault is given)."""
+    """Run the demo workflow (a sandbox run when --fault is given)."""
     faults = [parse_fault(f) for f in fault or []]
     container = _container()
     try:
-        run_id = container.run_service.start(task, faults)
+        run_id = container.run_service.start(task, faults, require_approval=require_approval)
         typer.echo(f"run {run_id} started{' (sandbox)' if faults else ''}")
         if wait:
             container.run_service.wait(run_id, timeout=600)
-            typer.echo(container.query_service.explain_failure(run_id).text)
+            _report_outcome(container, run_id)
     except MemoryLeakError as exc:
+        raise _fail(exc) from exc
+    finally:
+        container.close()
+
+
+def _report_outcome(container: Container, run_id: UUID) -> None:
+    run = container.query_service.get_run(run_id)
+    if run.awaiting_approval:
+        typer.echo(f"run {run_id} is waiting for approval.")
+        typer.echo(f"  approve: memoryleak approve {run_id}")
+        typer.echo(f'  reject:  memoryleak approve {run_id} --reject --note "why"')
+        return
+    typer.echo(container.query_service.explain_failure(run_id).text)
+
+
+@app.command()
+def approve(
+    run_id: Annotated[str, typer.Argument(help="A run waiting for approval")],
+    reject: Annotated[bool, typer.Option("--reject", help="Reject instead of approve.")] = False,
+    note: Annotated[str | None, typer.Option(help="Why (recorded on the run).")] = None,
+) -> None:
+    """Decide on a run paused for approval: approve (continue to the validator) or --reject (fail it)."""
+    container = _container()
+    try:
+        rid = UUID(run_id)
+        resumed = container.run_service.approve(rid, "reject" if reject else "approve", note)
+        typer.echo(f"run {rid} {'rejected' if reject else 'approved'}; continuing: {', '.join(resumed.next_steps)}")
+        container.run_service.wait(rid, timeout=600)
+        _report_outcome(container, rid)
+    except (MemoryLeakError, ValueError) as exc:
+        raise _fail(exc) from exc
+    finally:
+        container.close()
+
+
+@app.command()
+def resume(run_id: Annotated[str, typer.Argument(help="A run that crashed partway, or 'latest'")]) -> None:
+    """Resume a crashed run from its last checkpoint (completed steps are not repeated)."""
+    container = _container()
+    try:
+        q = container.query_service
+        rid = q.latest_run_id(failed_only=True) if run_id == "latest" else UUID(run_id)
+        resumed = container.run_service.resume(rid)
+        typer.echo(f"run {rid} resuming at: {', '.join(resumed.next_steps)}")
+        container.run_service.wait(rid, timeout=600)
+        _report_outcome(container, rid)
+    except (MemoryLeakError, ValueError) as exc:
         raise _fail(exc) from exc
     finally:
         container.close()
@@ -154,6 +204,9 @@ def _score_line(s: RunScore) -> str:
             f"decision={s.decision_correct}"
         )
     secs = "n/a" if s.duration_ms is None else f"{s.duration_ms / 1000:.1f}s"
+    retried = {k: v for k, v in s.step_attempts.items() if v > 1}
+    if retried:
+        detail += " retried=" + ",".join(f"{k}x{v}" for k, v in retried.items())
     verdict = "PASS" if s.passed else "FAIL"
     return f"{verdict} {s.quality_score:6.1f}  {kind:<20} {detail}  trace={_pct(s.trace_integrity)} {secs}"
 
@@ -217,6 +270,10 @@ def evaluate(
     typer.echo(
         f"trace integrity     {num(m.mean_trace_integrity, '.0%')}   latency p50/p95 {m.latency_p50_ms}/"
         f"{m.latency_p95_ms} ms   tokens/run {num(m.mean_tokens_per_run, '.0f')}   retries {m.total_retries}"
+    )
+    typer.echo(
+        f"step gates          first-pass {num(m.first_pass_rate, '.0%')}   "
+        f"mean attempts/step {num(m.mean_step_attempts, '.2f')}"
     )
     if json_out:
         Path(json_out).write_text(report.model_dump_json(indent=2), encoding="utf-8")

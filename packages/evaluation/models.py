@@ -50,6 +50,11 @@ class RunScore(BaseModel):
     llm_calls: int
     retries: int
     total_tokens: int | None
+    # step validation (gates): attempts per gated step, and whether every gate passed first time
+    step_attempts: dict[str, int] = {}
+    gate_rejections: int = 0
+    first_pass: bool | None = None  # None: the run recorded no gate
+    memory_drift: int = 0  # retrieved facts whose sandbox value differs from the baseline
     # verdict
     quality_score: float  # 0-100, see docs/evaluation.md
     passed: bool
@@ -78,6 +83,8 @@ class EvalSummary(BaseModel):
     latency_p95_ms: int | None
     mean_tokens_per_run: float | None
     total_retries: int
+    first_pass_rate: float | None = None  # healthy runs whose every gate passed on attempt 1
+    mean_step_attempts: float | None = None  # healthy runs: mean attempts per gated step
     passed: bool
     failures: list[str]
 

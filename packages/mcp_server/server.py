@@ -60,11 +60,14 @@ def build_server(container: Container) -> MCPServer:
 
     @server.tool(
         description="Hybrid search of agent memory in one scope (default project, 'baseline' scope; "
-        "sandbox runs use user_id 'sandbox-<run_id>'). Read-only.",
+        "sandbox runs use user_id 'sandbox-<run_id>'). Optional min_similarity (0-1) drops weak matches. "
+        "Read-only.",
         annotations=READ_ONLY,
     )
-    def search_memory(query: str, project_id: str | None = None, user_id: str | None = "baseline") -> CallToolResult:
-        return _result(tools.search_memory(query, project_id, user_id))
+    def search_memory(
+        query: str, project_id: str | None = None, user_id: str | None = "baseline", min_similarity: float | None = None
+    ) -> CallToolResult:
+        return _result(tools.search_memory(query, project_id, user_id, min_similarity))
 
     @server.tool(
         description="Score a run: claim accuracy, grounding, coverage, decision, trace integrity, fault "

@@ -140,6 +140,7 @@ class SearchResult(BaseModel):
     score: float
     vector_rank: int | None
     keyword_rank: int | None
+    similarity: float | None = None  # ADR 0004: cosine similarity to the query (0-1), when known
 
 
 class VersionMeta(BaseModel):
@@ -191,6 +192,8 @@ class Run(BaseModel):
     started_at: datetime
     ended_at: datetime | None = None
     root_cause: RootCauseReport | None = None
+    require_approval: bool = False  # ADR 0004: pause before the validator for a person to decide
+    awaiting_approval: bool = False  # ADR 0004: paused (status stays "running") until approve/reject
 
 
 class GraphNode(BaseModel):
@@ -245,6 +248,8 @@ class AgentMetrics(BaseModel):
     output_tokens: int | None
     estimated_cost_usd: float | None
     tool_latency_ms: int | None
+    executions: int = 1  # ADR 0004: node executions merged into this row (parallel workers, retries)
+    attempts: int = 1  # ADR 0004: highest attempt of this agent's step (2+ = a gate retried it)
 
 
 class RunAnalytics(BaseModel):

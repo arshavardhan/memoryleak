@@ -23,9 +23,13 @@ TOKEN=$(cat ~/.memoryleak/token); H="Authorization: Bearer $TOKEN"; API=http://1
 | `GET /api/runs/{id}/explain` (extension: same text as MCP/CLI) | `curl -H "$H" $API/runs/$RUN/explain` |
 | `GET /api/runs/{id}/score` (scorecard, ADR 0003) | `curl -H "$H" $API/runs/$RUN/score` |
 | `GET /api/evals/latest` (last `memoryleak eval` report) | `curl -H "$H" $API/evals/latest` |
+| run that pauses for approval | `curl -H "$H" -H 'Content-Type: application/json' -d '{"require_approval":true}' $API/runs` |
+| `POST /api/runs/{id}/approve` → 202 (ADR 0004) | `curl -H "$H" -H 'Content-Type: application/json' -d '{"decision":"approve","note":"checked"}' $API/runs/$RUN/approve` |
+| `POST /api/runs/{id}/resume` → 202 (crashed run, ADR 0004) | `curl -H "$H" -X POST $API/runs/$RUN/resume` |
 | `POST /api/runs/{id}/inject-failure` → 202 new sandbox run | `curl -H "$H" -H 'Content-Type: application/json' -d '{"faults":[{"kind":"tool_error","target_agent":"research"}]}' $API/runs/$RUN/inject-failure` |
 | `POST /api/events/{id}/flag` (adds `manual`, re-analyses) | `curl -H "$H" -H 'Content-Type: application/json' -d '{"reason":"looks stale"}' $API/events/$EVENT/flag` |
 | `POST /api/memory/search` | `curl -H "$H" -H 'Content-Type: application/json' -d '{"scope":{"project_id":"demo","user_id":"baseline"},"query":"Volta X1 range"}' $API/memory/search` |
+| memory search with filter + threshold (ADR 0004) | `curl -H "$H" -H 'Content-Type: application/json' -d '{"scope":{"project_id":"demo","user_id":"baseline"},"query":"range","threshold":0.3,"filter":{"operator":"and","operands":[{"field":"source","operator":"eq","value":"dataset"},{"field":"fact_key","operator":"contains","value":"volta"}]}}' $API/memory/search` |
 | `GET /api/memory/facts/{id}/history` | `curl -H "$H" "$API/memory/facts/$FACT/history?project_id=demo&user_id=baseline"` |
 
 Status codes: 202 run accepted · 401 missing/wrong token · 400 Host not `127.0.0.1`/`localhost` ·

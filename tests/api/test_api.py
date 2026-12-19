@@ -119,6 +119,8 @@ def test_every_route(client: TestClient, container: Container) -> None:
         "estimated_cost_usd",
         "root_cause_event_id",
         "event_count",
+        "require_approval",
+        "awaiting_approval",
     }
     detail = client.get(f"/api/runs/{run_id}", headers=AUTH).json()
     assert detail["status"] == "failed" and detail["root_cause"]["confidence"] == "confirmed"
@@ -249,7 +251,7 @@ def test_websocket_streams_a_run_written_by_another_process(client: TestClient, 
         messages = _collect(ws)
     types = [m["type"] for m in messages]
     events = [m["event"] for m in messages if m["type"] == "event_created"]
-    assert [e["sequence"] for e in events] == list(range(1, 45))
+    assert len(events) > 40 and [e["sequence"] for e in events] == list(range(1, len(events) + 1))
     assert events[-1]["event_type"] == "run_completed"
     final_status = types.index("run_status")
     assert types[-1] == "analysis_ready" and final_status < len(types) - 1
@@ -274,7 +276,7 @@ def test_websocket_reconnect_backfills_without_gaps(client: TestClient, writer: 
     with _ws(client, run_id, after=seen[-1]) as ws:
         rest = _collect(ws)
     seen += [m["event"]["sequence"] for m in rest if m["type"] == "event_created"]
-    assert seen == list(range(1, 45)) and rest[-1]["type"] == "analysis_ready"
+    assert len(seen) > 40 and seen == list(range(1, len(seen) + 1)) and rest[-1]["type"] == "analysis_ready"
 
 
 def test_websocket_rejects_bad_token_and_unknown_run(client: TestClient) -> None:
@@ -289,3 +291,38 @@ def test_websocket_rejects_bad_token_and_unknown_run(client: TestClient) -> None
     with pytest.raises(WebSocketDisconnect) as unknown, _ws(client, str(uuid4())):
         pass
     assert unknown.value.code == 4404
+
+
+def test_approval_routes(client: TestClient, container: Container) -> None:
+    r = client.post("/api/runs", json={"require_approval": True}, headers=AUTH)
+    assert r.status_code == 202
+    run_id = r.json()["run_id"]
+    container.run_service.wait(UUID(run_id), 30)
+    detail = client.get(f"/api/runs/{run_id}", headers=AUTH).json()
+    assert detail["status"] == "running" and detail["awaiting_approval"] is True
+    assert_error(client.post(f"/api/runs/{run_id}/approve", json={"decision": "maybe"}, headers=AUTH), 422,
+                 "validation_failed")  # fmt: skip
+    assert_error(client.post(f"/api/runs/{run_id}/resume", headers=AUTH), 422, "validation_failed")
+    ok = client.post(f"/api/runs/{run_id}/approve", json={"decision": "approve", "note": "fine"}, headers=AUTH)
+    assert ok.status_code == 202 and ok.json() == {"run_id": run_id, "resumed_as": "approval",
+                                                   "next_steps": ["approval"]}  # fmt: skip
+    container.run_service.wait(UUID(run_id), 30)
+    assert client.get(f"/api/runs/{run_id}", headers=AUTH).json()["status"] == "succeeded"
+    assert client.post(f"/api/runs/{run_id}/approve", json={"decision": "approve"}).status_code == 401
+    assert_error(client.post(f"/api/runs/{uuid4()}/resume", headers=AUTH), 404, "not_found")
+
+
+def test_memory_search_filter_threshold_and_validation(client: TestClient, container: Container) -> None:
+    start(client, container)
+    body = {"scope": {"project_id": "demo", "user_id": "baseline"}, "query": "Volta X1 range", "limit": 10}
+    hits = client.post("/api/memory/search", json=body, headers=AUTH).json()
+    assert hits and all(h["similarity"] is not None for h in hits)
+    only = {**body, "filter": {"field": "fact_key", "operator": "contains", "value": "zippa"}}
+    filtered = client.post("/api/memory/search", json=only, headers=AUTH).json()
+    assert filtered and all("zippa" in h["fact"]["fact_key"] for h in filtered)
+    strict = client.post("/api/memory/search", json={**body, "threshold": 1.0}, headers=AUTH).json()
+    assert len(strict) < len(hits)
+    bad = {**body, "filter": {"field": "x", "operator": "like", "value": "a"}}
+    assert_error(client.post("/api/memory/search", json=bad, headers=AUTH), 422, "validation_failed")
+    assert_error(client.post("/api/memory/search", json={**body, "threshold": 2}, headers=AUTH), 422,
+                 "validation_failed")  # fmt: skip

@@ -27,7 +27,12 @@ def value_part(value: Any, limit: int = 60) -> str:
 def label(e: Event) -> str:
     t = e.event_type
     if t in (EventType.AGENT_STARTED, EventType.AGENT_COMPLETED):
-        return e.agent_name or "agent"
+        name = e.node_name or e.agent_name or "agent"
+        product = _get(_get(e.input_payload, "state"), "product")
+        if isinstance(product, dict) and product.get("slug"):
+            name = f"{name} {product['slug']}"
+        attempt = e.metadata.get("attempt")
+        return f"{name} (attempt {attempt})" if isinstance(attempt, int) and attempt > 1 else name
     if t is EventType.MEMORY_SAVE:
         key = _get(e.output_payload, "fact_key") or _get(e.input_payload, "fact_key") or "fact"
         version = _get(e.output_payload, "version")

@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     DEFAULT_PROJECT_ID: str = "demo"
     MAX_PAYLOAD_CHARS: int = Field(default=20000, ge=1000)
     LLM_TIMEOUT_SECONDS: float = Field(default=60.0, gt=0, le=3600)  # ADR 0003: slow local models
+    AGENT_MAX_ATTEMPTS: int = Field(default=2, ge=1, le=5)  # ADR 0004: attempts per gated step
+    AGENT_MAX_CONCURRENCY: int = Field(default=4, ge=1, le=32)  # ADR 0004: parallel research workers
 
     @field_validator("API_HOST")
     @classmethod
@@ -53,6 +55,11 @@ class Settings(BaseSettings):
     @property
     def token_path(self) -> Path:
         return self.MEMORY_LEAK_HOME / "token"
+
+    @property
+    def checkpoint_path(self) -> Path:
+        """LangGraph checkpoints (ADR 0004): a separate file, so the event store stays the record."""
+        return self.MEMORY_LEAK_HOME / "checkpoints.db"
 
     @property
     def llm_configured(self) -> bool:

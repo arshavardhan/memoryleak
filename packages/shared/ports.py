@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import builtins
+from datetime import datetime
 from typing import Any, Protocol
 from uuid import UUID
 
@@ -26,10 +27,14 @@ from shared.models import (
 
 
 class RunRepository(Protocol):
-    def create(self, project_id: str, task: str, faults: list[FaultSpec], is_sandbox: bool) -> UUID: ...
+    def create(
+        self, project_id: str, task: str, faults: list[FaultSpec], is_sandbox: bool, *, require_approval: bool = False
+    ) -> UUID: ...
     def get(self, run_id: UUID) -> Run | None: ...
     def list(self, project_id: str, limit: int = 50) -> list[Run]: ...
     def finish(self, run_id: UUID, status: RunStatus) -> None: ...
+    def set_awaiting_approval(self, run_id: UUID, awaiting: bool) -> None: ...
+    def reopen(self, run_id: UUID) -> None: ...
     def set_root_cause(self, run_id: UUID, report: RootCauseReport) -> None: ...
 
 
@@ -54,6 +59,7 @@ class MemoryRepository(Protocol):
     def keyword_search(self, scope: Scope, query: str, k: int) -> list[tuple[FactVersion, int]]: ...
     def history(self, scope: Scope, fact_id: UUID) -> list[FactVersion]: ...
     def log_activity(self, activity: MemoryActivity) -> None: ...
+    def similarities(self, scope: Scope, embedding: list[float], version_ids: list[UUID]) -> dict[UUID, float]: ...
 
 
 class ChatModel(Protocol):
@@ -76,9 +82,24 @@ class EventRecorder(Protocol):
 
 class MemoryService(Protocol):
     def save_fact(
-        self, scope: Scope, fact_key: str, content: str, metadata: dict[str, Any] | None = None
+        self,
+        scope: Scope,
+        fact_key: str,
+        content: str,
+        metadata: dict[str, Any] | None = None,
+        *,
+        expires_at: datetime | None = None,
     ) -> FactVersion: ...
-    def search(self, scope: Scope, query: str, limit: int = 5) -> list[SearchResult]: ...
+    def search(
+        self,
+        scope: Scope,
+        query: str,
+        limit: int = 5,
+        *,
+        filter: dict[str, Any] | None = None,
+        threshold: float | None = None,
+        include_forgotten: bool = False,
+    ) -> list[SearchResult]: ...
     def get_history(self, scope: Scope, fact_id: UUID) -> list[FactVersion]: ...
     @property
     def is_fallback(self) -> bool: ...

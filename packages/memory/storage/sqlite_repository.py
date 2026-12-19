@@ -257,6 +257,27 @@ class SqliteMemoryRepository:
             ).all()
         return [_row_to_version(r) for r in rows]
 
+    def similarities(self, scope: Scope, embedding: list[float], version_ids: list[UUID]) -> dict[UUID, float]:
+        if not version_ids:
+            return {}
+        params = _scope_params(scope)
+        marks = ", ".join(f":v{i}" for i in range(len(version_ids)))
+        with self._engine.connect() as c:
+            rows = c.execute(
+                text(
+                    "SELECT v.id, 1 - vec_distance_cosine(mv.embedding, :embedding) FROM memory_vectors mv "
+                    "JOIN memory_fact_versions v ON v.rowid = mv.version_rowid "
+                    "JOIN memory_facts f ON f.id = v.fact_id "
+                    f"WHERE mv.scope_key = :scope_key AND v.id IN ({marks}) AND {_IN_SCOPE}"
+                ),
+                {
+                    **params,
+                    "embedding": sqlite_vec.serialize_float32(embedding),
+                    **{f"v{i}": str(v) for i, v in enumerate(version_ids)},
+                },
+            ).all()
+        return {UUID(r[0]): round(float(r[1]), 6) for r in rows}
+
     @staticmethod
     def _versions_by_rowid(c: Connection, params: dict[str, str], rowids: list[int]) -> list[tuple[FactVersion, int]]:
         if not rowids:

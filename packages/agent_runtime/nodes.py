@@ -1,5 +1,6 @@
-"""The four agents. Each is a small class with injected dependencies; `graph.py` wraps each
-in `traced_node` and the fault plan's `transform_state`. Nodes never touch `_provenance`."""
+"""The agents' nodes. Each is a small class with injected dependencies; `graph.py` wraps each in
+`traced_node` and the fault plan's `transform_state`. Nodes never touch `_provenance`. The step
+gates that check them live in `gates.py`."""
 
 from __future__ import annotations
 
@@ -15,7 +16,6 @@ from agent_runtime.dataset import (
     Dataset,
     fact_content,
     fact_key,
-    fact_value,
     format_value,
     parse_fact_key,
 )
@@ -32,6 +32,14 @@ class MissingStateError(MemoryLeakError):
     """A node's required input is not in the workflow state."""
 
 
+def _schema_rejected(step: str, field: str, exc: SchemaInvalidError) -> dict[str, Any]:
+    """The model's answer did not fit the schema even after the adapter's retries. Hand the problem
+    to the step's gate (which retries the step with feedback) instead of crashing the run; the failed
+    llm_call stays linked as consumed, so root cause still reaches it."""
+    observability.note_consumed([observability.last_event_id(EventType.LLM_CALL)])
+    return {field: None, "step_errors": {step: str(exc)}}
+
+
 class PlannerNode:
     agent = "planner"
 
@@ -39,36 +47,67 @@ class PlannerNode:
         self._chat = chat
 
     def __call__(self, state: Mapping[str, Any]) -> dict[str, Any]:
+        payload: dict[str, Any] = {"task": state["task"]}
+        if problems := (state.get("feedback") or {}).get(self.agent):
+            payload["previous_attempt_problems"] = problems
         messages = [
             {"role": "system", "content": load_prompt("planner")},
-            {"role": "user", "content": json.dumps({"task": state["task"]}, ensure_ascii=False)},
+            {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
         ]
-        plan, _, _ = self._chat.complete_json(messages, Plan)
-        return {"plan": plan.model_dump()}
+        try:
+            plan, _, _ = self._chat.complete_json(messages, Plan)
+        except SchemaInvalidError as exc:
+            return _schema_rejected(self.agent, "plan", exc)
+        return {"plan": plan.model_dump(), "step_errors": {self.agent: None}}
 
 
 class ResearchNode:
+    """Research, step 1: find the products to research (the `search_products` tool)."""
+
     agent = "research"
 
-    def __init__(self, memory: MemoryService, scope: Scope, search_products: SearchProducts, plan: FaultPlan) -> None:
+    def __init__(self, search_products: SearchProducts) -> None:
+        self._search = search_products
+
+    def __call__(self, state: Mapping[str, Any]) -> dict[str, Any]:
+        return {"products": self._search(state["task"])}
+
+
+class ResearchWorker:
+    """Research, step 2 (one per product, run in parallel with LangGraph `Send`): save its facts."""
+
+    agent = "research"
+
+    def __init__(self, memory: MemoryService, scope: Scope, plan: FaultPlan) -> None:
         self._memory = memory
         self._scope = scope
-        self._search = search_products
         self._plan = plan
 
     def __call__(self, state: Mapping[str, Any]) -> dict[str, Any]:
-        products = self._search(state["task"])
+        product = state["product"]
         keys: list[str] = []
-        for product in products:
-            for field in FACT_FIELDS:
-                key = fact_key(product["slug"], field)
-                original = fact_content(product["name"], field, format_value(product[field]))
-                content = self._plan.transform_memory_fact(self.agent, key, original)
-                metadata: dict[str, Any] = {"source": product["source"]}
-                if content != original:
-                    metadata.update(injected=True, original_content=original)
-                self._memory.save_fact(self._scope, key, content, metadata)
-                keys.append(key)
+        for field in FACT_FIELDS:
+            key = fact_key(product["slug"], field)
+            original = fact_content(product["name"], field, format_value(product[field]))
+            content = self._plan.transform_memory_fact(self.agent, key, original)
+            metadata: dict[str, Any] = {"source": product["source"]}
+            if content != original:
+                metadata.update(injected=True, original_content=original)
+            self._memory.save_fact(self._scope, key, content, metadata)
+            keys.append(key)
+        attempt = int((state.get("attempts") or {}).get(self.agent, 1))
+        return {"research_results": [{"slug": product["slug"], "facts": keys, "attempt": attempt}]}
+
+
+class ResearchJoin:
+    """Research, step 3: gather this attempt's parallel results, in product order, into `facts`."""
+
+    agent = "research"
+
+    def __call__(self, state: Mapping[str, Any]) -> dict[str, Any]:
+        attempt = int((state.get("attempts") or {}).get(self.agent, 1))
+        by_slug = {r["slug"]: r["facts"] for r in state.get("research_results") or [] if r.get("attempt") == attempt}
+        keys = [k for p in state.get("products") or [] for k in by_slug.get(p["slug"], [])]
         return {"facts": keys}
 
 
@@ -89,52 +128,49 @@ class AnalysisNode:
         slugs = list(dict.fromkeys(p[0] for k in facts if (p := parse_fact_key(k)) is not None))
 
         retrieved: dict[str, str] = {}
+        warnings: list[dict[str, Any]] = []
         search_ids = []
+        # Only the facts research saved for this task, never a stale or unrelated key.
+        only_current = {"operator": "or", "operands": [
+            {"field": "fact_key", "operator": "eq", "value": k} for k in sorted(set(facts))[:200]
+        ]}  # fmt: skip
         queries = [(slug.replace("-", " "), len(FACT_FIELDS) + 3) for slug in slugs] + [(state["task"], 5)]
         for query, limit in queries:
-            for hit in self._memory.search(self._scope, query, limit=limit):
-                retrieved.setdefault(hit.fact.fact_key, hit.fact.content)
+            for hit in self._memory.search(self._scope, query, limit=limit, filter=only_current):
+                if hit.fact.fact_key in retrieved:
+                    continue
+                retrieved[hit.fact.fact_key] = hit.fact.content
+                if drift := hit.fact.metadata.get("diverges_from_baseline"):
+                    warnings.append({"fact_key": hit.fact.fact_key, "value": hit.fact.content,
+                                     "baseline_value": drift.get("content")})  # fmt: skip
             search_ids.append(observability.last_event_id(EventType.MEMORY_SEARCH))
         observability.note_consumed(search_ids)
 
         budget = self._dataset.budget_for(state["task"])
+        payload: dict[str, Any] = {
+            "task": state["task"],
+            "budget_inr": budget,
+            "selection_rule": self._dataset.selection_rule,
+            "facts": [{"fact_key": k, "content": retrieved[k]} for k in sorted(retrieved)],
+        }
+        if problems := (state.get("feedback") or {}).get(self.agent):
+            payload["previous_attempt_problems"] = problems
         messages = [
             {"role": "system", "content": load_prompt("analysis")},
-            {
-                "role": "user",
-                "content": json.dumps(
-                    {
-                        "task": state["task"],
-                        "budget_inr": budget,
-                        "selection_rule": self._dataset.selection_rule,
-                        "facts": [{"fact_key": k, "content": retrieved[k]} for k in sorted(retrieved)],
-                    },
-                    ensure_ascii=False,
-                ),
-            },
+            {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
         ]
-        result, _, _ = self._chat.complete_json(messages, Recommendation)
+        base = {"retrieved": retrieved, "memory_warnings": warnings}
+        try:
+            result, _, _ = self._chat.complete_json(messages, Recommendation)
+        except SchemaInvalidError as exc:
+            return {**base, **_schema_rejected(self.agent, "report", exc)}
         assert isinstance(result, Recommendation)
-        self._check_claims_are_grounded(result, retrieved)
         output = {
             **result.model_dump(),
             "considered_scooters": slugs,
             "budget_inr": budget,
         }
-        return {"report": self._plan.transform_output(self.agent, output)}
-
-    @staticmethod
-    def _check_claims_are_grounded(rec: Recommendation, retrieved: Mapping[str, str]) -> None:
-        problems = []
-        for claim in rec.claims:
-            if claim.fact_key not in retrieved:
-                problems.append(f"{claim.fact_key}: not among the retrieved facts")
-            elif claim.value != fact_value(retrieved[claim.fact_key]):
-                problems.append(
-                    f"{claim.fact_key}: value {claim.value!r} is not copied from {retrieved[claim.fact_key]!r}"
-                )
-        if problems:
-            raise SchemaInvalidError("ungrounded claims: " + "; ".join(problems))
+        return {**base, "report": self._plan.transform_output(self.agent, output), "step_errors": {self.agent: None}}
 
 
 class ValidatorNode:

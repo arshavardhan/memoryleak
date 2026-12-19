@@ -54,7 +54,9 @@ class FakeRunRepository:
 
         self.runs: dict[UUID, Run] = {}
 
-    def create(self, project_id: str, task: str, faults: list[Any], is_sandbox: bool) -> UUID:
+    def create(
+        self, project_id: str, task: str, faults: list[Any], is_sandbox: bool, *, require_approval: bool = False
+    ) -> UUID:
         from datetime import UTC, datetime
 
         from shared.models import Run
@@ -68,6 +70,7 @@ class FakeRunRepository:
             is_sandbox=is_sandbox,
             faults=faults,
             started_at=datetime.now(UTC),
+            require_approval=require_approval,
         )
         return run_id
 
@@ -84,6 +87,14 @@ class FakeRunRepository:
 
     def set_root_cause(self, run_id: UUID, report: Any) -> None:
         self.runs[run_id] = self.runs[run_id].model_copy(update={"root_cause": report})
+
+    def set_awaiting_approval(self, run_id: UUID, awaiting: bool) -> None:
+        self.runs[run_id] = self.runs[run_id].model_copy(update={"awaiting_approval": awaiting})
+
+    def reopen(self, run_id: UUID) -> None:
+        self.runs[run_id] = self.runs[run_id].model_copy(
+            update={"status": RunStatus.RUNNING, "ended_at": None, "root_cause": None}
+        )
 
 
 @dataclass
@@ -106,7 +117,15 @@ class RunResult:
 class WorkflowHarness:
     """Runs the real workflow with fake model/embedder against a given memory service."""
 
-    def __init__(self, memory: Any | None = None, chat: Any | None = None) -> None:
+    def __init__(
+        self,
+        memory: Any | None = None,
+        chat: Any | None = None,
+        *,
+        max_concurrency: int | None = None,
+        checkpointer: Any = None,
+        max_attempts: int = 2,
+    ) -> None:
         from agent_runtime.fakes import demo_chat_model
         from memory import DefaultMemoryService, FakeEmbeddingProvider, InMemoryMemoryRepository
 
@@ -116,23 +135,69 @@ class WorkflowHarness:
             InMemoryMemoryRepository(), FakeEmbeddingProvider(16), self.recorder
         )
         self.chat = chat or demo_chat_model()
+        self.max_concurrency = max_concurrency
+        self.checkpointer = checkpointer
+        self.max_attempts = max_attempts
+
+    def deps(self) -> Any:
+        from agent_runtime import RuntimeDeps
+
+        return RuntimeDeps(
+            self.runs,
+            self.chat,
+            self.memory,
+            checkpointer=self.checkpointer,
+            max_attempts=self.max_attempts,
+            max_concurrency=self.max_concurrency,
+        )
+
+    def result(self, run_id: UUID) -> RunResult:
+        return RunResult(self.runs.get(run_id), self.recorder.events(run_id), self.recorder.dependencies(run_id))
+
+    def recording(self) -> Any:
+        """Context manager: route the global recorder to this harness while it is open."""
+        harness = self
+
+        @contextmanager
+        def scope() -> Iterator[None]:
+            previous = observability.get_recorder()
+            observability.set_recorder(harness.recorder)
+            try:
+                yield
+            finally:
+                observability.set_recorder(previous)
+
+        return scope()
 
     def run(
-        self, faults: list[Any] | None = None, *, task: str | None = None, sandbox: bool | None = None
+        self,
+        faults: list[Any] | None = None,
+        *,
+        task: str | None = None,
+        sandbox: bool | None = None,
+        require_approval: bool = False,
     ) -> RunResult:
-        from agent_runtime import RuntimeDeps, load_dataset, run_workflow
+        from agent_runtime import load_dataset, run_workflow
 
         faults = list(faults or [])
         run_id = self.runs.create(
-            "demo", task or load_dataset().default_task, faults, bool(faults) if sandbox is None else sandbox
+            "demo",
+            task or load_dataset().default_task,
+            faults,
+            bool(faults) if sandbox is None else sandbox,
+            require_approval=require_approval,
         )
-        previous = observability.get_recorder()
-        observability.set_recorder(self.recorder)
-        try:
-            run_workflow(run_id, RuntimeDeps(self.runs, self.chat, self.memory))
-        finally:
-            observability.set_recorder(previous)
-        return RunResult(self.runs.get(run_id), self.recorder.events(run_id), self.recorder.dependencies(run_id))
+        with self.recording():
+            run_workflow(run_id, self.deps())
+        return self.result(run_id)
+
+    def resume(self, run_id: UUID, decision: dict[str, Any] | None = None) -> RunResult:
+        from agent_runtime import resume_check, resume_workflow
+
+        resume_check(run_id, self.deps())
+        with self.recording():
+            resume_workflow(run_id, self.deps(), decision=decision)
+        return self.result(run_id)
 
 
 def new_id() -> UUID:

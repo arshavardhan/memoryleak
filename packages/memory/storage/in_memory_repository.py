@@ -127,6 +127,15 @@ class InMemoryMemoryRepository:
                 return [self._view(fact, v) for v in sorted(fact.versions, key=lambda v: -v.version)]
         return []
 
+    def similarities(self, scope: Scope, embedding: list[float], version_ids: list[UUID]) -> dict[UUID, float]:
+        wanted = set(version_ids)
+        out: dict[UUID, float] = {}
+        for fact in self._scope(scope).values():
+            for vid, vector in fact.embeddings.items():
+                if vid in wanted:
+                    out[vid] = round(_cosine(embedding, vector), 6)
+        return out
+
     def log_activity(self, activity: MemoryActivity) -> None:
         with self._lock:
             self.activities.append(activity)

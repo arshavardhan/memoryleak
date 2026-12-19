@@ -45,7 +45,7 @@ def test_poison_is_traced_from_save_to_analysis_and_never_leaks(tmp_path: Path) 
     assert {s.event_id for s in consuming} <= set(analysis_done.caused_by_event_ids)
 
     # 4. The validator named the poisoned fact.
-    failed = poisoned.one(EventType.VALIDATION_RESULT).output_payload["failed_claims"]
+    failed = poisoned.one(EventType.VALIDATION_RESULT, "validator").output_payload["failed_claims"]
     assert {"fact_key": KEY, "expected": "115", "actual": "40"} in failed
 
     # 5. The baseline scope still holds the correct value, with one version.

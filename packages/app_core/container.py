@@ -2,12 +2,22 @@
 
 from __future__ import annotations
 
+import sqlite3
 from dataclasses import dataclass, field
+from typing import Any
 
+from langgraph.checkpoint.sqlite import SqliteSaver
 from sqlalchemy import Engine, text
 
 import observability
-from agent_runtime import OpenAICompatibleChatModel, RuntimeDeps, load_dataset, run_workflow
+from agent_runtime import (
+    OpenAICompatibleChatModel,
+    RuntimeDeps,
+    load_dataset,
+    resume_check,
+    resume_workflow,
+    run_workflow,
+)
 from analytics import run_analytics
 from app_core.evaluation_service import EvaluationService
 from app_core.models import Health
@@ -44,6 +54,8 @@ class Container:
     query_service: QueryService
     memory_query_service: MemoryQueryService
     evaluation_service: EvaluationService
+    checkpointer: Any = None
+    _checkpoint_conn: sqlite3.Connection | None = field(default=None, repr=False)
     _closed: bool = field(default=False, repr=False)
 
     def health(self) -> Health:
@@ -67,6 +79,8 @@ class Container:
         if not self._closed:
             self.run_service.shutdown(wait=True)
             self.engine.dispose()
+            if self._checkpoint_conn is not None:
+                self._checkpoint_conn.close()
             self._closed = True
 
 
@@ -86,10 +100,29 @@ def build_container(
     observability.set_recorder(recorder)  # the SDK's default recorder in this process
     chat_model = chat or OpenAICompatibleChatModel.from_settings(settings)
     memory = make_memory_service(settings, engine, recorder, embedder)
-    runtime = RuntimeDeps(runs=runs, chat=chat_model, memory=memory, recorder=recorder)
+    settings.ensure_home()
+    checkpoint_conn = sqlite3.connect(settings.checkpoint_path, check_same_thread=False)
+    checkpoint_conn.execute("PRAGMA journal_mode=WAL")
+    settings.checkpoint_path.chmod(0o600)
+    checkpointer = SqliteSaver(checkpoint_conn)
+    runtime = RuntimeDeps(
+        runs=runs,
+        chat=chat_model,
+        memory=memory,
+        recorder=recorder,
+        checkpointer=checkpointer,
+        max_attempts=settings.AGENT_MAX_ATTEMPTS,
+        max_concurrency=settings.AGENT_MAX_CONCURRENCY,
+    )
 
     def execute(run_id: object) -> None:
         run_workflow(run_id, runtime)  # type: ignore[arg-type]
+
+    def resume(run_id: object, decision: dict[str, Any] | None) -> None:
+        resume_workflow(run_id, runtime, decision=decision)  # type: ignore[arg-type]
+
+    def check(run_id: object) -> tuple[str, list[str]]:
+        return resume_check(run_id, runtime)  # type: ignore[arg-type]
 
     run_service = RunService(
         runs,
@@ -98,6 +131,8 @@ def build_container(
         analyze_run,
         default_project=settings.DEFAULT_PROJECT_ID,
         default_task=load_dataset().default_task,
+        resume=resume,
+        resume_check=check,
     )
     query_service = QueryService(
         runs,
@@ -125,4 +160,6 @@ def build_container(
         query_service=query_service,
         memory_query_service=MemoryQueryService(memory, check_scope),
         evaluation_service=EvaluationService(runs, events, run_service, load_dataset, settings),
+        checkpointer=checkpointer,
+        _checkpoint_conn=checkpoint_conn,
     )

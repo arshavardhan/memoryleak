@@ -118,13 +118,15 @@ SCENARIOS: list[tuple[str, str, list[FaultSpec], Transform | None]] = [
     ),
     (
         "corrupt_state",
-        "Sandbox run: Research's `facts` update is removed; Analysis fails for missing input.",
+        "Sandbox run: Research's `facts` update is removed on every attempt; "
+        "the research gate retries once, then halts the run.",
         [fault(FaultKind.CORRUPT_STATE, "research")],
         None,
     ),
     (
         "wrong_output",
-        "Sandbox run: Analysis's recommendation is swapped; Validator catches the mismatch.",
+        "Sandbox run: Analysis's recommendation is swapped on every attempt; "
+        "the analysis gate retries once, then halts the run.",
         [fault(FaultKind.WRONG_OUTPUT, "analysis")],
         None,
     ),
@@ -154,7 +156,7 @@ def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     index = []
     for name, description, faults, transform in SCENARIOS:
-        result = WorkflowHarness().run(faults)
+        result = WorkflowHarness(max_concurrency=1).run(faults)
         run, events, deps = normalise(name, result)
         if transform is not None:
             events, deps = transform(events, deps)

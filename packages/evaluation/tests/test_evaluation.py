@@ -115,3 +115,14 @@ def test_empty_summary_fails() -> None:
 
 def test_report_timestamps_are_timezone_aware() -> None:
     assert datetime.now(UTC).tzinfo is UTC
+
+
+def test_gate_metrics_on_first_pass_and_retried_runs() -> None:
+    healthy = score("healthy")
+    assert healthy.step_attempts == {"planner": 1, "research": 1, "analysis": 1}
+    assert (healthy.first_pass, healthy.gate_rejections, healthy.memory_drift) == (True, 0, 0)
+    retried = score("wrong_output")
+    assert retried.step_attempts["analysis"] == 2 and retried.first_pass is False and retried.gate_rejections == 2
+    assert "step analysis needed 2 attempts (a gate rejected attempt 1)" in retried.issues
+    s = summarize([healthy, retried])
+    assert s.first_pass_rate == 1.0 and s.mean_step_attempts == 1.0

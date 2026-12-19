@@ -119,9 +119,20 @@ class _AgentFrame:
     agent_name: str
     started_id: UUID
     completed_id: UUID
+    node_name: str = ""
+    tags: dict[str, Any] = field(default_factory=dict)  # step, attempt: stamped on every event inside
     consumed: list[UUID] = field(default_factory=list)
     injected: dict[str, Any] | None = None
     pending_next_span: dict[str, Any] | None = None
+    last_ids: dict[EventType, UUID] = field(default_factory=dict)
+
+
+# Agent and span stacks live in context variables, not on the shared TraceContext, so nodes that
+# LangGraph runs in parallel (Send fan-out, each in its own copied context) never see each other's.
+_FRAMES: ContextVar[tuple[_AgentFrame, ...]] = ContextVar("memoryleak_frames", default=())
+_SPANS: ContextVar[tuple[Span, ...]] = ContextVar("memoryleak_spans", default=())
+
+INTERRUPT_TYPES = frozenset({"GraphInterrupt", "NodeInterrupt", "Interrupt"})
 
 
 @dataclass
@@ -132,19 +143,23 @@ class TraceContext:
     recorder: EventRecorder
     run_event_id: UUID
     last_failed_event_id: UUID | None = None
-    _agents: list[_AgentFrame] = field(default_factory=list)
-    _spans: list[Span] = field(default_factory=list)
     _last_ids: dict[EventType, UUID] = field(default_factory=dict)
+    _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
     @property
     def current_agent(self) -> _AgentFrame | None:
-        return self._agents[-1] if self._agents else None
+        frames = _FRAMES.get()
+        return frames[-1] if frames else None
 
     def emit(self, event: Event) -> Event:
         stored = self.recorder.record(event)
-        self._last_ids[stored.event_type] = stored.event_id
-        if stored.status is EventStatus.FAILED and stored.event_type is not EventType.RUN_COMPLETED:
-            self.last_failed_event_id = stored.event_id
+        frame = self.current_agent
+        with self._lock:
+            self._last_ids[stored.event_type] = stored.event_id
+            if frame is not None:
+                frame.last_ids[stored.event_type] = stored.event_id
+            if stored.status is EventStatus.FAILED and stored.event_type is not EventType.RUN_COMPLETED:
+                self.last_failed_event_id = stored.event_id
         return stored
 
     def new_event(self, event_type: EventType, status: EventStatus, **fields: Any) -> Event:
@@ -158,10 +173,12 @@ class TraceContext:
             "status": status,
             "started_at": _now(),
             "agent_name": frame.agent_name if frame else None,
-            "node_name": frame.agent_name if frame else None,
+            "node_name": (frame.node_name or frame.agent_name) if frame else None,
             "parent_event_id": frame.started_id if frame else self.run_event_id,
         }
         base.update(fields)
+        if frame is not None and frame.tags:
+            base["metadata"] = {**frame.tags, **(base.get("metadata") or {})}
         return Event(**base)
 
 
@@ -205,6 +222,44 @@ def start_run(
         )
     )
     return ctx
+
+
+def resume_run(
+    run_id: UUID,
+    project_id: str,
+    *,
+    run_event_id: UUID,
+    trace_id: UUID,
+    recorder: EventRecorder | None = None,
+) -> TraceContext:
+    """Continue recording an existing run (after a human approval or a crash). Records nothing itself:
+    new events attach to the run's original `run_started`."""
+    ctx = TraceContext(
+        run_id=run_id,
+        project_id=project_id,
+        trace_id=trace_id,
+        recorder=recorder or get_recorder(),
+        run_event_id=run_event_id,
+    )
+    _CTX.set(ctx)
+    return ctx
+
+
+RESUMED = "resumed"
+
+
+def record_resume(ctx: TraceContext, reason: str, detail: Mapping[str, Any]) -> Event:
+    """Mark where a resumed run continues: an empty state_update with metadata `resumed` = reason.
+    Failures recorded before the latest marker were recovered by the resume."""
+    return ctx.emit(
+        ctx.new_event(
+            EventType.STATE_UPDATE,
+            EventStatus.SUCCEEDED,
+            output_payload={},
+            ended_at=_now(),
+            metadata={RESUMED: reason, **dict(detail)},
+        )
+    )
 
 
 def finish_run(ctx: TraceContext, status: RunStatus, output: dict[str, Any] | None = None) -> Event:
@@ -299,6 +354,13 @@ class Span:
         self.add_flag("injected")
         self.metadata.update(metadata)
 
+    def flag(self, *flags: str) -> None:
+        """Mark the span FLAGGED (needs attention, not a failure) unless it already failed."""
+        if self.status is not EventStatus.FAILED:
+            self.status = EventStatus.FLAGGED
+        for f in flags:
+            self.add_flag(f)
+
     def fail(self, error_type: str, message: str, flags: Iterable[str] = ()) -> None:
         self.status = EventStatus.FAILED
         self.error_type, self.error_message = error_type, message
@@ -348,14 +410,14 @@ def span(
         sp.mark_injected(frame.pending_next_span)
         frame.pending_next_span = None
     started = _now()
-    ctx._spans.append(sp)
+    token = _SPANS.set((*_SPANS.get(), sp))
     try:
         yield sp
     except BaseException as exc:
         sp.fail(type(exc).__name__, str(exc), getattr(exc, "event_flags", ()))
         raise
     finally:
-        ctx._spans.pop()
+        _SPANS.reset(token)
         ctx.emit(sp._to_event(started))
 
 
@@ -370,8 +432,12 @@ def note_consumed(event_ids: Iterable[UUID | None]) -> None:
 
 
 def last_event_id(event_type: EventType) -> UUID | None:
+    """Most recent event of this type recorded by the current agent (or, outside agents, the run)."""
     ctx = current_context()
-    return ctx._last_ids.get(event_type) if ctx else None
+    if ctx is None:
+        return None
+    frame = ctx.current_agent
+    return frame.last_ids.get(event_type) if frame is not None else ctx._last_ids.get(event_type)
 
 
 def mark_injected(metadata: Mapping[str, Any], *, target: Literal["current", "next_span"] = "current") -> None:
@@ -389,8 +455,9 @@ def mark_injected(metadata: Mapping[str, Any], *, target: Literal["current", "ne
         if frame is not None:
             frame.pending_next_span = dict(metadata)
         return
-    if ctx._spans:
-        ctx._spans[-1].mark_injected(metadata)
+    spans = _SPANS.get()
+    if spans:
+        spans[-1].mark_injected(metadata)
     elif frame is not None:
         frame.injected = {**(frame.injected or {}), **metadata}
 
@@ -398,17 +465,57 @@ def mark_injected(metadata: Mapping[str, Any], *, target: Literal["current", "ne
 # ------------------------------------------------------------------ decorators
 
 
+def merge_provenance(left: Mapping[str, Any] | None, right: Mapping[str, Any] | None) -> dict[str, Any]:
+    """LangGraph reducer for `_provenance`: field -> producing event id (str), or a list of ids
+    for fields written by several parallel nodes (append-merged fields)."""
+    out: dict[str, Any] = dict(left or {})
+    for key, value in (right or {}).items():
+        old = out.get(key)
+        if isinstance(value, list):
+            base = old if isinstance(old, list) else []
+            out[key] = [*base, *(v for v in value if v not in base)]
+        else:
+            out[key] = value
+    return out
+
+
+def _provenance_ids(value: Any) -> list[UUID]:
+    if isinstance(value, list):
+        return [UUID(v) for v in value]
+    return [UUID(value)] if value else []
+
+
+def is_interrupt(exc: BaseException) -> bool:
+    """LangGraph's human-in-the-loop pause (`interrupt()`), recognised by name so this layer does
+    not import langgraph."""
+    return any(t.__name__ in INTERRUPT_TYPES for t in type(exc).__mro__)
+
+
 def traced_node(
-    agent_name: str, *, reads: Iterable[str] | None = None, writes: Iterable[str] = ()
+    agent_name: str,
+    *,
+    reads: Iterable[str] | None = None,
+    writes: Iterable[str] = (),
+    node_name: str | None = None,
+    step: str | None = None,
+    counts_attempt: bool = False,
+    merge: Mapping[str, str] | None = None,
 ) -> Callable[[Callable[[Mapping[str, Any]], dict[str, Any]]], Callable[..., dict[str, Any]]]:
     """Wrap a LangGraph node: agent_started → spans → state_update → agent_completed.
 
-    `reads` narrows which `_provenance` fields become the agent_started's caused_by
-    (default: all). `writes` names fields this node is responsible for even when the update
-    omits them (so a removed field still points at its producer).
+    `reads` narrows which `_provenance` fields become the agent_started's caused_by (default: all).
+    `writes` names fields this node is responsible for even when the update omits them.
+    `step`/`counts_attempt`: the node belongs to a retryable step; a counting node bumps
+    `attempts[step]`, and every event recorded inside carries `metadata.step` and `metadata.attempt`.
+    `merge` declares fields LangGraph merges with a reducer ("append" lists, "merge" dicts); it is
+    recorded on the state_update so replay rebuilds state the same way.
+    An `interrupt()` inside the node is recorded as a flagged `awaiting_approval` completion, not a failure.
     """
     read_fields = tuple(reads) if reads is not None else None
     write_fields = tuple(writes)
+    merge_rules = dict(merge or {})
+    if counts_attempt:
+        merge_rules.setdefault("attempts", "merge")
 
     def decorate(fn: Callable[[Mapping[str, Any]], dict[str, Any]]) -> Callable[..., dict[str, Any]]:
         @functools.wraps(fn)
@@ -421,51 +528,66 @@ def traced_node(
                     token = _CTX.set(ctx)
             if ctx is None:
                 return fn(state)
-            provenance: dict[str, str] = dict(state.get("_provenance") or {})
+            provenance: Mapping[str, Any] = state.get("_provenance") or {}
             fields = read_fields if read_fields is not None else tuple(provenance)
             caused: list[UUID] = []
             for f in fields:
-                if f in provenance and UUID(provenance[f]) not in caused:
-                    caused.append(UUID(provenance[f]))
+                for pid in _provenance_ids(provenance.get(f)):
+                    if pid not in caused:
+                        caused.append(pid)
             visible = {
                 k: v
                 for k, v in state.items()
-                if k != "_provenance" and (read_fields is None or k in read_fields or k == "task")
+                if not k.startswith("_") and (read_fields is None or k in read_fields or k == "task")
             }
-            frame = _AgentFrame(agent_name, started_id=uuid4(), completed_id=uuid4())
-            started_at = _now()
-            ctx.emit(
-                ctx.new_event(
-                    EventType.AGENT_STARTED,
-                    EventStatus.STARTED,
-                    event_id=frame.started_id,
-                    agent_name=agent_name,
-                    node_name=agent_name,
-                    caused_by_event_ids=caused,
-                    input_payload={"state": visible},
-                    started_at=started_at,
-                )
+            tags: dict[str, Any] = {}
+            attempt = 0
+            if step is not None:
+                done = int((state.get("attempts") or {}).get(step, 0))
+                attempt = done + 1 if counts_attempt else max(done, 1)
+                tags = {"step": step, "attempt": attempt}
+            frame = _AgentFrame(
+                agent_name, started_id=uuid4(), completed_id=uuid4(), node_name=node_name or agent_name, tags=tags
             )
-            ctx._agents.append(frame)
+            frames_token = _FRAMES.set((*_FRAMES.get(), frame))
+            started_at = _now()
             try:
+                ctx.emit(
+                    ctx.new_event(
+                        EventType.AGENT_STARTED,
+                        EventStatus.STARTED,
+                        event_id=frame.started_id,
+                        parent_event_id=ctx.run_event_id,
+                        caused_by_event_ids=caused,
+                        input_payload={"state": visible},
+                        started_at=started_at,
+                    )
+                )
                 try:
-                    update = fn(state)
+                    update = dict(fn(state))
                 except BaseException as exc:
+                    paused = is_interrupt(exc)
                     ctx.emit(
                         ctx.new_event(
                             EventType.AGENT_COMPLETED,
-                            EventStatus.FAILED,
+                            EventStatus.FLAGGED if paused else EventStatus.FAILED,
                             event_id=frame.completed_id,
                             caused_by_event_ids=list(frame.consumed),
                             started_at=started_at,
                             ended_at=_now(),
-                            error_type=type(exc).__name__,
-                            error_message=str(exc),
-                            flags=list(getattr(exc, "event_flags", ())),
+                            error_type=None if paused else type(exc).__name__,
+                            error_message=None if paused else str(exc),
+                            flags=["awaiting_approval"] if paused else list(getattr(exc, "event_flags", ())),
+                            metadata={"awaiting_approval": True} if paused else {},
                         )
                     )
                     raise
+                if counts_attempt and step is not None:
+                    update["attempts"] = {step: attempt}
                 injected = frame.injected
+                metadata: dict[str, Any] = dict(injected or {})
+                if merge_rules:
+                    metadata["merge"] = {k: v for k, v in merge_rules.items() if k in update}
                 ctx.emit(
                     ctx.new_event(
                         EventType.STATE_UPDATE,
@@ -474,7 +596,7 @@ def traced_node(
                         ended_at=_now(),
                         is_injected=injected is not None,
                         flags=["injected"] if injected else [],
-                        metadata=dict(injected or {}),
+                        metadata=metadata,
                     )
                 )
                 ctx.emit(
@@ -492,12 +614,14 @@ def traced_node(
                     )
                 )
             finally:
-                ctx._agents.pop()
+                _FRAMES.reset(frames_token)
                 if token is not None:
                     _CTX.reset(token)
+            produced = str(frame.completed_id)
+            delta: dict[str, Any] = {}
             for key in set(update) | set(write_fields):
-                provenance[key] = str(frame.completed_id)
-            return {**update, "_provenance": provenance}
+                delta[key] = [produced] if merge_rules.get(key) == "append" else produced
+            return {**update, "_provenance": delta}
 
         return wrapper
 

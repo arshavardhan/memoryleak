@@ -17,6 +17,10 @@ grades another LLM.
 | `fault_detected` | sandbox runs: the run failed |
 | `root_cause_correct` | sandbox runs: the reported root cause is the injected step |
 | `duration_ms`, `llm_calls`, `retries`, `total_tokens` | from the events (`None` when unavailable) |
+| `step_attempts` | highest attempt per gated step (`planner`, `research`, `analysis`); 2 means a gate rejected the first try |
+| `gate_rejections` | gate results that were `retry` or `fail` |
+| `first_pass` | every gate passed on the first attempt |
+| `memory_drift` | retrieved facts whose sandbox value differs from the baseline value |
 
 **Quality score (0–100).**
 - **Normal runs:** 30 claim accuracy + 20 decision + 20 grounding + 15 coverage + 10 trace
@@ -44,12 +48,14 @@ a demo.
 | mean quality score (healthy runs) | ≥ 90 |
 | fault detection rate (all 5 kinds) | 100 % |
 | root-cause accuracy | 100 % |
-| also reported | claim accuracy, grounding, decision accuracy, trace integrity, latency p50/p95, tokens per run, retries, per-fault results |
+| also reported | first-pass rate and mean attempts per step (healthy runs), claim accuracy, grounding, decision accuracy, trace integrity, latency p50/p95, tokens per run, retries, per-fault results |
 
 ## Reading results
 
-- **Low grounding:** the model invented or "corrected" values. Analysis fails these runs itself,
-  so grounding below 100 % points at a recording problem.
+- **Low grounding:** the model invented or "corrected" values. The analysis gate rejects such an
+  answer and retries once, so grounding below 100 % on a passing run points at a recording problem.
+- **First-pass rate below 100 % with a 100 % pass rate:** the gates are doing their job. A small local
+  model slipped and the retry with feedback fixed it. Each retry costs one more model call.
 - **Low decision accuracy with high claim accuracy:** the model reads facts correctly but ignores
   the selection rule. Try a stronger chat model.
 - **Trace integrity below 100 %:** instrumentation missed a link; `issues` names the event.

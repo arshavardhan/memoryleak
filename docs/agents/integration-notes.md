@@ -108,7 +108,34 @@ Migration `0001` executes it with the configured dimensions. What the repository
 9. Prompt files: one per agent that calls a model (`planner.md`, `analysis.md`). Research and Validator
    are deterministic and have no prompt.
 
-## 7. Not verified here
+## 7. Changes in 0.3 that the frontend must know (ADR 0004)
+
+- **More nodes per run:** `node_name` is one of `planner`, `plan_gate`, `research`,
+  `research_worker` (one per scooter, running in parallel), `research_join`, `research_gate`,
+  `analysis`, `analysis_gate`, `approval`, `validator`. `agent_name` groups them: all research nodes
+  have agent `research`; each gate is its own agent.
+- **Several `validation_result` events per run.** The final verdict comes from the `validator`
+  node's event, or from `run_completed.output_payload.validation`. That validation has `halted_at`
+  when a gate stopped the run early.
+- **Gate result status:**
+  - `succeeded`: the gate passed.
+  - `flagged` with flag `gate_retry`: the step was sent back with feedback.
+  - `failed` with flag `validation_failed`: attempts ran out.
+- **`metadata.step` and `metadata.attempt`** are on events inside gated steps. Show "attempt 2" on
+  retried nodes. Graph labels already read `analysis (attempt 2)`, `research_worker volta-x1`.
+- **Paused runs:** status `running` with `awaiting_approval: true` and no `run_completed`. Show
+  Approve/Reject buttons that call `POST /api/runs/{id}/approve` with `{decision, note}`.
+- **Crashed runs:** a failed run can be resumed with `POST /api/runs/{id}/resume`. It returns 422 with
+  the reason when there is nothing to resume. Events continue the same sequence. A `state_update`
+  with `metadata.resumed` marks where it continued.
+- **Analytics:** there is one `per_agent` row per agent name, with new `executions` and `attempts`.
+  `duration_ms` is busy time, where parallel workers count once.
+- **Memory search results** carry `similarity` (0–1). The request accepts `filter`, `threshold` and
+  `include_forgotten`.
+- Fixtures in `tests/fixtures/runs/` were regenerated with the new shapes. A healthy run has 70
+  events.
+
+## 8. Not verified here
 
 - **Real-model runs**: `tests/integration/test_real_model.py` (5 healthy + 5 poisoned in a row) needs
   `LLM_API_KEY` or `LLM_BASE_URL` and was **not run** in this build environment. Run it once keys are set.

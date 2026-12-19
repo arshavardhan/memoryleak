@@ -7,11 +7,31 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import observability
-from memory.errors import EmbeddingError
+from memory.errors import EmbeddingError, MemoryValidationError
+from memory.filters import matches, validate_filter
 from memory.ranking import CANDIDATES, reciprocal_rank_fusion
 from memory.scope import validate_fact, validate_query, validate_scope
 from shared.models import EventType, FactVersion, MemoryActivity, Scope, SearchResult, VersionMeta
 from shared.ports import EmbeddingProvider, EventRecorder, MemoryRepository
+
+FILTERED_CANDIDATES = 200  # wider pool when a filter or threshold will drop candidates
+BASELINE_USER = "baseline"
+
+
+def is_forgotten(version: FactVersion, now: datetime) -> bool:
+    """Expired (`expires_at` in the past) facts are forgotten: kept for audit, excluded from search."""
+    expires = version.metadata.get("expires_at")
+    if not expires:
+        return False
+    try:
+        return datetime.fromisoformat(str(expires)) <= now
+    except ValueError:
+        return False
+
+
+def _rerank(hits: list[tuple[FactVersion, int]], keep: set[UUID]) -> list[tuple[FactVersion, int]]:
+    kept = [fv for fv, _ in hits if fv.version_id in keep]
+    return [(fv, i) for i, fv in enumerate(kept, start=1)]
 
 
 def _trace_ids() -> tuple[UUID | None, str | None]:
@@ -52,10 +72,21 @@ class DefaultMemoryService:
     # ------------------------------------------------------------------- save
 
     def save_fact(
-        self, scope: Scope, fact_key: str, content: str, metadata: dict[str, Any] | None = None
+        self,
+        scope: Scope,
+        fact_key: str,
+        content: str,
+        metadata: dict[str, Any] | None = None,
+        *,
+        expires_at: datetime | None = None,
     ) -> FactVersion:
         validate_scope(scope)
         validate_fact(fact_key, content, metadata)
+        metadata = dict(metadata or {})
+        if expires_at is not None:
+            if expires_at.tzinfo is None:
+                raise MemoryValidationError("expires_at must be timezone-aware")
+            metadata["expires_at"] = expires_at.isoformat()
         run_id, agent = _trace_ids()
         with observability.span(
             EventType.MEMORY_SAVE,
@@ -80,6 +111,13 @@ class DefaultMemoryService:
                 )
                 sp.set_output(_save_output(active))
                 return active
+            if active is not None:  # "updates" relation (Supermemory-style): new truth, history kept
+                metadata.update(relation="updates", updates_version_id=str(active.version_id),
+                                previous_content=active.content)  # fmt: skip
+            drift = self._baseline_drift(scope, fact_key, content)
+            if drift is not None:
+                metadata["diverges_from_baseline"] = drift
+                sp.update_metadata(diverges_from_baseline=drift)
             embedding = self._embed_one(content)
             version = self._repo.upsert_version(
                 scope,
@@ -91,25 +129,63 @@ class DefaultMemoryService:
                     source_run_id=run_id,
                     source_event_id=sp.event_id,
                     embedding_model=self._embedder.model_name,
-                    metadata=metadata or {},
+                    metadata=metadata,
                 ),
             )
             sp.set_output(_save_output(version))
             return version
 
+    def _baseline_drift(self, scope: Scope, fact_key: str, content: str) -> dict[str, Any] | None:
+        """A sandbox save whose value differs from the baseline scope's current value is drift."""
+        if not (scope.user_id or "").startswith("sandbox-"):
+            return None
+        base = self._repo.active_version(Scope(project_id=scope.project_id, user_id=BASELINE_USER), fact_key)
+        if base is None or base.content == content:
+            return None
+        return {"scope": BASELINE_USER, "version_id": str(base.version_id), "content": base.content}
+
     # ----------------------------------------------------------------- search
 
-    def search(self, scope: Scope, query: str, limit: int = 5) -> list[SearchResult]:
+    def search(
+        self,
+        scope: Scope,
+        query: str,
+        limit: int = 5,
+        *,
+        filter: dict[str, Any] | None = None,
+        threshold: float | None = None,
+        include_forgotten: bool = False,
+    ) -> list[SearchResult]:
         validate_scope(scope)
         validate_query(query, limit)
+        if filter is not None:
+            validate_filter(filter)
+        if threshold is not None and not 0.0 <= threshold <= 1.0:
+            raise MemoryValidationError("threshold must be between 0 and 1")
         run_id, agent = _trace_ids()
+        options = {"filter": filter, "threshold": threshold, "include_forgotten": include_forgotten}
         with observability.span(
-            EventType.MEMORY_SEARCH, input={"scope": scope.model_dump(), "query": query, "limit": limit}
-        ) as sp:
+            EventType.MEMORY_SEARCH,
+            input={"scope": scope.model_dump(), "query": query, "limit": limit,
+                   **{k: v for k, v in options.items() if v not in (None, False)}},
+        ) as sp:  # fmt: skip
             embedding = self._embed_one(query)
-            vector = self._repo.vector_search(scope, embedding, CANDIDATES)
-            keyword = self._repo.keyword_search(scope, query, CANDIDATES)
-            results = reciprocal_rank_fusion(vector, keyword, limit)
+            pool = FILTERED_CANDIDATES if filter is not None or threshold is not None else CANDIDATES
+            vector = self._repo.vector_search(scope, embedding, pool)
+            keyword = self._repo.keyword_search(scope, query, pool)
+            now = datetime.now(UTC)
+            allowed = {
+                fv.version_id
+                for fv, _ in [*vector, *keyword]
+                if (include_forgotten or not is_forgotten(fv, now)) and (filter is None or matches(filter, fv))
+            }
+            vector, keyword = _rerank(vector, allowed), _rerank(keyword, allowed)
+            fused = reciprocal_rank_fusion(vector, keyword, len(allowed) or 1)
+            sims = self._repo.similarities(scope, embedding, [r.fact.version_id for r in fused])
+            fused = [r.model_copy(update={"similarity": sims.get(r.fact.version_id)}) for r in fused]
+            if threshold is not None:
+                fused = [r for r in fused if r.similarity is not None and r.similarity >= threshold]
+            results = fused[:limit]
             sp.add_caused_by(r.fact.source_event_id for r in results if r.fact.source_event_id is not None)
             ranking = [
                 {
@@ -118,6 +194,7 @@ class DefaultMemoryService:
                     "score": r.score,
                     "vector_rank": r.vector_rank,
                     "keyword_rank": r.keyword_rank,
+                    "similarity": r.similarity,
                 }
                 for r in results
             ]

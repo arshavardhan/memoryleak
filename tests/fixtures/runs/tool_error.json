@@ -15,10 +15,10 @@
       }
     ],
     "started_at": "2026-12-19T09:00:00Z",
-    "ended_at": "2026-12-19T09:00:01.200000Z",
+    "ended_at": "2026-12-19T09:00:01.600000Z",
     "root_cause": {
       "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
-      "root_cause_event_id": "de52891b-6d0b-5f06-b3cb-1e76cd4e8200",
+      "root_cause_event_id": "889739be-aaec-5b11-b6e9-c2c45a4c5325",
       "confidence": "confirmed",
       "reason": "The earliest faulty step upstream of error InjectedToolError is tool_call search_products (confirmed); it reached the failure through 2 recorded link(s).",
       "evidence": [
@@ -28,15 +28,17 @@
         "terminal failure: error InjectedToolError failed: InjectedToolError: simulated tool failure [injected]"
       ],
       "affected_event_ids": [
-        "564a9ced-0528-573d-bdb6-f55c8b3468cc",
-        "943fbc25-409d-5a24-8721-4d8776503a51"
+        "51c31e15-6c23-5dc3-bc9b-6b70acee7a42",
+        "7c4bc183-e7bc-53bf-bdc8-515b5e8cad88"
       ],
       "impact_path": [
-        "de52891b-6d0b-5f06-b3cb-1e76cd4e8200",
-        "564a9ced-0528-573d-bdb6-f55c8b3468cc",
-        "943fbc25-409d-5a24-8721-4d8776503a51"
+        "889739be-aaec-5b11-b6e9-c2c45a4c5325",
+        "51c31e15-6c23-5dc3-bc9b-6b70acee7a42",
+        "7c4bc183-e7bc-53bf-bdc8-515b5e8cad88"
       ]
-    }
+    },
+    "require_approval": false,
+    "awaiting_approval": false
   },
   "events": [
     {
@@ -70,7 +72,9 @@
         "scope": {
           "project_id": "demo",
           "user_id": "sandbox-5096d4a2-a02e-5c5c-9c18-e0ee600e7db6"
-        }
+        },
+        "require_approval": false,
+        "max_attempts": 2
       },
       "output_payload": null,
       "tool_name": null,
@@ -99,7 +103,8 @@
       "ended_at": null,
       "input_payload": {
         "state": {
-          "task": "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?"
+          "task": "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?",
+          "feedback": {}
         }
       },
       "output_payload": null,
@@ -110,7 +115,10 @@
       "error_message": null,
       "flags": [],
       "is_injected": false,
-      "metadata": {}
+      "metadata": {
+        "step": "planner",
+        "attempt": 1
+      }
     },
     {
       "event_id": "0280c976-616d-5ea7-ad38-36cc58ca0218",
@@ -165,6 +173,8 @@
       "flags": [],
       "is_injected": false,
       "metadata": {
+        "step": "planner",
+        "attempt": 1,
         "retries": 0
       }
     },
@@ -191,6 +201,12 @@
             "Check charging time and top speed",
             "Check service centre coverage in Bengaluru"
           ]
+        },
+        "step_errors": {
+          "planner": null
+        },
+        "attempts": {
+          "planner": 1
         }
       },
       "tool_name": null,
@@ -200,7 +216,14 @@
       "error_message": null,
       "flags": [],
       "is_injected": false,
-      "metadata": {}
+      "metadata": {
+        "step": "planner",
+        "attempt": 1,
+        "merge": {
+          "step_errors": "merge",
+          "attempts": "merge"
+        }
+      }
     },
     {
       "event_id": "4a9e8e00-ae4e-5786-b471-5d60d93cc79c",
@@ -220,7 +243,9 @@
       "input_payload": null,
       "output_payload": {
         "updated_fields": [
-          "plan"
+          "attempts",
+          "plan",
+          "step_errors"
         ]
       },
       "tool_name": null,
@@ -230,7 +255,10 @@
       "error_message": null,
       "flags": [],
       "is_injected": false,
-      "metadata": {}
+      "metadata": {
+        "step": "planner",
+        "attempt": 1
+      }
     },
     {
       "event_id": "cf1d8bc0-2f63-51e4-8c83-14c1052ee076",
@@ -245,9 +273,171 @@
       ],
       "event_type": "agent_started",
       "status": "started",
+      "agent_name": "plan_gate",
+      "node_name": "plan_gate",
+      "started_at": "2026-12-19T09:00:00.600000Z",
+      "ended_at": null,
+      "input_payload": {
+        "state": {
+          "task": "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?",
+          "plan": {
+            "tasks": [
+              "Look up price and real-world range for each scooter",
+              "Check charging time and top speed",
+              "Check service centre coverage in Bengaluru"
+            ]
+          },
+          "step_errors": {
+            "planner": null
+          }
+        }
+      },
+      "output_payload": null,
+      "tool_name": null,
+      "model_name": null,
+      "usage": null,
+      "error_type": null,
+      "error_message": null,
+      "flags": [],
+      "is_injected": false,
+      "metadata": {
+        "step": "planner",
+        "attempt": 1
+      }
+    },
+    {
+      "event_id": "50c684b0-ca83-5b5b-a93f-da2056f6f3a9",
+      "schema_version": "1.0",
+      "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
+      "project_id": "demo",
+      "trace_id": "5c4ce600-1685-548b-ba40-1d0396cd73d3",
+      "sequence": 7,
+      "parent_event_id": "cf1d8bc0-2f63-51e4-8c83-14c1052ee076",
+      "caused_by_event_ids": [],
+      "event_type": "validation_result",
+      "status": "succeeded",
+      "agent_name": "plan_gate",
+      "node_name": "plan_gate",
+      "started_at": "2026-12-19T09:00:00.700000Z",
+      "ended_at": "2026-12-19T09:00:00.740000Z",
+      "input_payload": {
+        "gate": "plan_gate",
+        "attempt": 1
+      },
+      "output_payload": {
+        "gate": "plan_gate",
+        "step": "planner",
+        "attempt": 1,
+        "max_attempts": 2,
+        "verdict": "pass",
+        "failed_claims": [],
+        "warnings": []
+      },
+      "tool_name": null,
+      "model_name": null,
+      "usage": null,
+      "error_type": null,
+      "error_message": null,
+      "flags": [],
+      "is_injected": false,
+      "metadata": {
+        "step": "planner",
+        "attempt": 1
+      }
+    },
+    {
+      "event_id": "de52891b-6d0b-5f06-b3cb-1e76cd4e8200",
+      "schema_version": "1.0",
+      "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
+      "project_id": "demo",
+      "trace_id": "5c4ce600-1685-548b-ba40-1d0396cd73d3",
+      "sequence": 8,
+      "parent_event_id": "cf1d8bc0-2f63-51e4-8c83-14c1052ee076",
+      "caused_by_event_ids": [],
+      "event_type": "state_update",
+      "status": "succeeded",
+      "agent_name": "plan_gate",
+      "node_name": "plan_gate",
+      "started_at": "2026-12-19T09:00:00.800000Z",
+      "ended_at": "2026-12-19T09:00:00.840000Z",
+      "input_payload": null,
+      "output_payload": {
+        "gates": {
+          "planner": {
+            "gate": "plan_gate",
+            "step": "planner",
+            "attempt": 1,
+            "max_attempts": 2,
+            "verdict": "pass",
+            "failed_claims": [],
+            "warnings": []
+          }
+        }
+      },
+      "tool_name": null,
+      "model_name": null,
+      "usage": null,
+      "error_type": null,
+      "error_message": null,
+      "flags": [],
+      "is_injected": false,
+      "metadata": {
+        "step": "planner",
+        "attempt": 1,
+        "merge": {
+          "gates": "merge"
+        }
+      }
+    },
+    {
+      "event_id": "564a9ced-0528-573d-bdb6-f55c8b3468cc",
+      "schema_version": "1.0",
+      "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
+      "project_id": "demo",
+      "trace_id": "5c4ce600-1685-548b-ba40-1d0396cd73d3",
+      "sequence": 9,
+      "parent_event_id": "cf1d8bc0-2f63-51e4-8c83-14c1052ee076",
+      "caused_by_event_ids": [],
+      "event_type": "agent_completed",
+      "status": "succeeded",
+      "agent_name": "plan_gate",
+      "node_name": "plan_gate",
+      "started_at": "2026-12-19T09:00:00.600000Z",
+      "ended_at": "2026-12-19T09:00:00.940000Z",
+      "input_payload": null,
+      "output_payload": {
+        "updated_fields": [
+          "gates"
+        ]
+      },
+      "tool_name": null,
+      "model_name": null,
+      "usage": null,
+      "error_type": null,
+      "error_message": null,
+      "flags": [],
+      "is_injected": false,
+      "metadata": {
+        "step": "planner",
+        "attempt": 1
+      }
+    },
+    {
+      "event_id": "943fbc25-409d-5a24-8721-4d8776503a51",
+      "schema_version": "1.0",
+      "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
+      "project_id": "demo",
+      "trace_id": "5c4ce600-1685-548b-ba40-1d0396cd73d3",
+      "sequence": 10,
+      "parent_event_id": "f3526262-c946-5f68-af54-c7169cb16569",
+      "caused_by_event_ids": [
+        "4a9e8e00-ae4e-5786-b471-5d60d93cc79c"
+      ],
+      "event_type": "agent_started",
+      "status": "started",
       "agent_name": "research",
       "node_name": "research",
-      "started_at": "2026-12-19T09:00:00.600000Z",
+      "started_at": "2026-12-19T09:00:01Z",
       "ended_at": null,
       "input_payload": {
         "state": {
@@ -269,23 +459,26 @@
       "error_message": null,
       "flags": [],
       "is_injected": false,
-      "metadata": {}
+      "metadata": {
+        "step": "research",
+        "attempt": 1
+      }
     },
     {
-      "event_id": "50c684b0-ca83-5b5b-a93f-da2056f6f3a9",
+      "event_id": "761f8f5c-94c2-5024-8b8a-cb0666301741",
       "schema_version": "1.0",
       "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
       "project_id": "demo",
       "trace_id": "5c4ce600-1685-548b-ba40-1d0396cd73d3",
-      "sequence": 7,
-      "parent_event_id": "cf1d8bc0-2f63-51e4-8c83-14c1052ee076",
+      "sequence": 11,
+      "parent_event_id": "943fbc25-409d-5a24-8721-4d8776503a51",
       "caused_by_event_ids": [],
       "event_type": "injected_fault",
       "status": "succeeded",
       "agent_name": "research",
       "node_name": "research",
-      "started_at": "2026-12-19T09:00:00.700000Z",
-      "ended_at": "2026-12-19T09:00:00.740000Z",
+      "started_at": "2026-12-19T09:00:01.100000Z",
+      "ended_at": "2026-12-19T09:00:01.140000Z",
       "input_payload": {
         "kind": "tool_error",
         "target_agent": "research",
@@ -305,23 +498,26 @@
       "error_message": null,
       "flags": [],
       "is_injected": false,
-      "metadata": {}
+      "metadata": {
+        "step": "research",
+        "attempt": 1
+      }
     },
     {
-      "event_id": "de52891b-6d0b-5f06-b3cb-1e76cd4e8200",
+      "event_id": "889739be-aaec-5b11-b6e9-c2c45a4c5325",
       "schema_version": "1.0",
       "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
       "project_id": "demo",
       "trace_id": "5c4ce600-1685-548b-ba40-1d0396cd73d3",
-      "sequence": 8,
-      "parent_event_id": "cf1d8bc0-2f63-51e4-8c83-14c1052ee076",
+      "sequence": 12,
+      "parent_event_id": "943fbc25-409d-5a24-8721-4d8776503a51",
       "caused_by_event_ids": [],
       "event_type": "tool_call",
       "status": "failed",
       "agent_name": "research",
       "node_name": "research",
-      "started_at": "2026-12-19T09:00:00.800000Z",
-      "ended_at": "2026-12-19T09:00:00.840000Z",
+      "started_at": "2026-12-19T09:00:01.200000Z",
+      "ended_at": "2026-12-19T09:00:01.240000Z",
       "input_payload": {
         "args": [
           "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?"
@@ -340,6 +536,8 @@
       ],
       "is_injected": true,
       "metadata": {
+        "step": "research",
+        "attempt": 1,
         "fault_kind": "tool_error",
         "target_agent": "research",
         "original_value": null,
@@ -348,20 +546,20 @@
       }
     },
     {
-      "event_id": "564a9ced-0528-573d-bdb6-f55c8b3468cc",
+      "event_id": "51c31e15-6c23-5dc3-bc9b-6b70acee7a42",
       "schema_version": "1.0",
       "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
       "project_id": "demo",
       "trace_id": "5c4ce600-1685-548b-ba40-1d0396cd73d3",
-      "sequence": 9,
-      "parent_event_id": "cf1d8bc0-2f63-51e4-8c83-14c1052ee076",
+      "sequence": 13,
+      "parent_event_id": "943fbc25-409d-5a24-8721-4d8776503a51",
       "caused_by_event_ids": [],
       "event_type": "agent_completed",
       "status": "failed",
       "agent_name": "research",
       "node_name": "research",
-      "started_at": "2026-12-19T09:00:00.600000Z",
-      "ended_at": "2026-12-19T09:00:00.940000Z",
+      "started_at": "2026-12-19T09:00:01Z",
+      "ended_at": "2026-12-19T09:00:01.340000Z",
       "input_payload": null,
       "output_payload": null,
       "tool_name": null,
@@ -373,25 +571,28 @@
         "injected"
       ],
       "is_injected": false,
-      "metadata": {}
+      "metadata": {
+        "step": "research",
+        "attempt": 1
+      }
     },
     {
-      "event_id": "943fbc25-409d-5a24-8721-4d8776503a51",
+      "event_id": "7c4bc183-e7bc-53bf-bdc8-515b5e8cad88",
       "schema_version": "1.0",
       "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
       "project_id": "demo",
       "trace_id": "5c4ce600-1685-548b-ba40-1d0396cd73d3",
-      "sequence": 10,
+      "sequence": 14,
       "parent_event_id": "f3526262-c946-5f68-af54-c7169cb16569",
       "caused_by_event_ids": [
-        "564a9ced-0528-573d-bdb6-f55c8b3468cc"
+        "51c31e15-6c23-5dc3-bc9b-6b70acee7a42"
       ],
       "event_type": "error",
       "status": "failed",
       "agent_name": null,
       "node_name": null,
-      "started_at": "2026-12-19T09:00:01Z",
-      "ended_at": "2026-12-19T09:00:01.040000Z",
+      "started_at": "2026-12-19T09:00:01.400000Z",
+      "ended_at": "2026-12-19T09:00:01.440000Z",
       "input_payload": null,
       "output_payload": null,
       "tool_name": null,
@@ -406,20 +607,20 @@
       "metadata": {}
     },
     {
-      "event_id": "761f8f5c-94c2-5024-8b8a-cb0666301741",
+      "event_id": "9c675200-8559-518f-b87c-6e619ea924c1",
       "schema_version": "1.0",
       "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
       "project_id": "demo",
       "trace_id": "5c4ce600-1685-548b-ba40-1d0396cd73d3",
-      "sequence": 11,
+      "sequence": 15,
       "parent_event_id": "f3526262-c946-5f68-af54-c7169cb16569",
       "caused_by_event_ids": [],
       "event_type": "run_completed",
       "status": "failed",
       "agent_name": null,
       "node_name": null,
-      "started_at": "2026-12-19T09:00:01.100000Z",
-      "ended_at": "2026-12-19T09:00:01.140000Z",
+      "started_at": "2026-12-19T09:00:01.500000Z",
+      "ended_at": "2026-12-19T09:00:01.540000Z",
       "input_payload": null,
       "output_payload": null,
       "tool_name": null,
@@ -485,11 +686,36 @@
     },
     {
       "event_id": "943fbc25-409d-5a24-8721-4d8776503a51",
-      "depends_on_event_id": "564a9ced-0528-573d-bdb6-f55c8b3468cc",
+      "depends_on_event_id": "4a9e8e00-ae4e-5786-b471-5d60d93cc79c",
       "kind": "consumed"
     },
     {
       "event_id": "761f8f5c-94c2-5024-8b8a-cb0666301741",
+      "depends_on_event_id": "943fbc25-409d-5a24-8721-4d8776503a51",
+      "kind": "parent"
+    },
+    {
+      "event_id": "889739be-aaec-5b11-b6e9-c2c45a4c5325",
+      "depends_on_event_id": "943fbc25-409d-5a24-8721-4d8776503a51",
+      "kind": "parent"
+    },
+    {
+      "event_id": "51c31e15-6c23-5dc3-bc9b-6b70acee7a42",
+      "depends_on_event_id": "943fbc25-409d-5a24-8721-4d8776503a51",
+      "kind": "parent"
+    },
+    {
+      "event_id": "7c4bc183-e7bc-53bf-bdc8-515b5e8cad88",
+      "depends_on_event_id": "f3526262-c946-5f68-af54-c7169cb16569",
+      "kind": "parent"
+    },
+    {
+      "event_id": "7c4bc183-e7bc-53bf-bdc8-515b5e8cad88",
+      "depends_on_event_id": "51c31e15-6c23-5dc3-bc9b-6b70acee7a42",
+      "kind": "consumed"
+    },
+    {
+      "event_id": "9c675200-8559-518f-b87c-6e619ea924c1",
       "depends_on_event_id": "f3526262-c946-5f68-af54-c7169cb16569",
       "kind": "parent"
     }
@@ -497,7 +723,7 @@
   "expected": {
     "root_cause": {
       "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
-      "root_cause_event_id": "de52891b-6d0b-5f06-b3cb-1e76cd4e8200",
+      "root_cause_event_id": "889739be-aaec-5b11-b6e9-c2c45a4c5325",
       "confidence": "confirmed",
       "reason": "The earliest faulty step upstream of error InjectedToolError is tool_call search_products (confirmed); it reached the failure through 2 recorded link(s).",
       "evidence": [
@@ -507,13 +733,13 @@
         "terminal failure: error InjectedToolError failed: InjectedToolError: simulated tool failure [injected]"
       ],
       "affected_event_ids": [
-        "564a9ced-0528-573d-bdb6-f55c8b3468cc",
-        "943fbc25-409d-5a24-8721-4d8776503a51"
+        "51c31e15-6c23-5dc3-bc9b-6b70acee7a42",
+        "7c4bc183-e7bc-53bf-bdc8-515b5e8cad88"
       ],
       "impact_path": [
-        "de52891b-6d0b-5f06-b3cb-1e76cd4e8200",
-        "564a9ced-0528-573d-bdb6-f55c8b3468cc",
-        "943fbc25-409d-5a24-8721-4d8776503a51"
+        "889739be-aaec-5b11-b6e9-c2c45a4c5325",
+        "51c31e15-6c23-5dc3-bc9b-6b70acee7a42",
+        "7c4bc183-e7bc-53bf-bdc8-515b5e8cad88"
       ]
     },
     "graph": {
@@ -537,15 +763,13 @@
           "id": "cf1d8bc0-2f63-51e4-8c83-14c1052ee076",
           "event_id": "cf1d8bc0-2f63-51e4-8c83-14c1052ee076",
           "kind": "agent",
-          "label": "research",
-          "agent_name": "research",
-          "status": "failed",
+          "label": "plan_gate",
+          "agent_name": "plan_gate",
+          "status": "succeeded",
           "sequence": 6,
-          "flags": [
-            "injected"
-          ],
+          "flags": [],
           "is_root_cause": false,
-          "on_impact_path": true,
+          "on_impact_path": false,
           "is_injected": false,
           "llm_calls": 0,
           "tokens": 0
@@ -553,9 +777,9 @@
         {
           "id": "50c684b0-ca83-5b5b-a93f-da2056f6f3a9",
           "event_id": "50c684b0-ca83-5b5b-a93f-da2056f6f3a9",
-          "kind": "fault",
-          "label": "fault tool_error",
-          "agent_name": "research",
+          "kind": "validation",
+          "label": "validation pass",
+          "agent_name": "plan_gate",
           "status": "succeeded",
           "sequence": 7,
           "flags": [],
@@ -566,13 +790,45 @@
           "tokens": null
         },
         {
-          "id": "de52891b-6d0b-5f06-b3cb-1e76cd4e8200",
-          "event_id": "de52891b-6d0b-5f06-b3cb-1e76cd4e8200",
+          "id": "943fbc25-409d-5a24-8721-4d8776503a51",
+          "event_id": "943fbc25-409d-5a24-8721-4d8776503a51",
+          "kind": "agent",
+          "label": "research",
+          "agent_name": "research",
+          "status": "failed",
+          "sequence": 10,
+          "flags": [
+            "injected"
+          ],
+          "is_root_cause": false,
+          "on_impact_path": true,
+          "is_injected": false,
+          "llm_calls": 0,
+          "tokens": 0
+        },
+        {
+          "id": "761f8f5c-94c2-5024-8b8a-cb0666301741",
+          "event_id": "761f8f5c-94c2-5024-8b8a-cb0666301741",
+          "kind": "fault",
+          "label": "fault tool_error",
+          "agent_name": "research",
+          "status": "succeeded",
+          "sequence": 11,
+          "flags": [],
+          "is_root_cause": false,
+          "on_impact_path": false,
+          "is_injected": false,
+          "llm_calls": 0,
+          "tokens": null
+        },
+        {
+          "id": "889739be-aaec-5b11-b6e9-c2c45a4c5325",
+          "event_id": "889739be-aaec-5b11-b6e9-c2c45a4c5325",
           "kind": "tool",
           "label": "search_products",
           "agent_name": "research",
           "status": "failed",
-          "sequence": 8,
+          "sequence": 12,
           "flags": [
             "injected",
             "tool_exception"
@@ -594,6 +850,14 @@
           "derived": false
         },
         {
+          "id": "consumed:41f431d4-4739-517d-bcff-dbfac9cde59d->943fbc25-409d-5a24-8721-4d8776503a51",
+          "source": "41f431d4-4739-517d-bcff-dbfac9cde59d",
+          "target": "943fbc25-409d-5a24-8721-4d8776503a51",
+          "kind": "consumed",
+          "on_impact_path": false,
+          "derived": false
+        },
+        {
           "id": "parent:cf1d8bc0-2f63-51e4-8c83-14c1052ee076->50c684b0-ca83-5b5b-a93f-da2056f6f3a9",
           "source": "cf1d8bc0-2f63-51e4-8c83-14c1052ee076",
           "target": "50c684b0-ca83-5b5b-a93f-da2056f6f3a9",
@@ -602,9 +866,17 @@
           "derived": false
         },
         {
-          "id": "parent:cf1d8bc0-2f63-51e4-8c83-14c1052ee076->de52891b-6d0b-5f06-b3cb-1e76cd4e8200",
-          "source": "cf1d8bc0-2f63-51e4-8c83-14c1052ee076",
-          "target": "de52891b-6d0b-5f06-b3cb-1e76cd4e8200",
+          "id": "parent:943fbc25-409d-5a24-8721-4d8776503a51->761f8f5c-94c2-5024-8b8a-cb0666301741",
+          "source": "943fbc25-409d-5a24-8721-4d8776503a51",
+          "target": "761f8f5c-94c2-5024-8b8a-cb0666301741",
+          "kind": "parent",
+          "on_impact_path": false,
+          "derived": false
+        },
+        {
+          "id": "parent:943fbc25-409d-5a24-8721-4d8776503a51->889739be-aaec-5b11-b6e9-c2c45a4c5325",
+          "source": "943fbc25-409d-5a24-8721-4d8776503a51",
+          "target": "889739be-aaec-5b11-b6e9-c2c45a4c5325",
           "kind": "parent",
           "on_impact_path": false,
           "derived": false
@@ -648,7 +920,9 @@
               "scope": {
                 "project_id": "demo",
                 "user_id": "sandbox-5096d4a2-a02e-5c5c-9c18-e0ee600e7db6"
-              }
+              },
+              "require_approval": false,
+              "max_attempts": 2
             },
             "output_payload": null,
             "tool_name": null,
@@ -683,7 +957,8 @@
             "ended_at": null,
             "input_payload": {
               "state": {
-                "task": "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?"
+                "task": "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?",
+                "feedback": {}
               }
             },
             "output_payload": null,
@@ -694,7 +969,10 @@
             "error_message": null,
             "flags": [],
             "is_injected": false,
-            "metadata": {}
+            "metadata": {
+              "step": "planner",
+              "attempt": 1
+            }
           },
           "state_snapshot": {
             "task": "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?"
@@ -755,6 +1033,8 @@
             "flags": [],
             "is_injected": false,
             "metadata": {
+              "step": "planner",
+              "attempt": 1,
               "retries": 0
             }
           },
@@ -787,6 +1067,12 @@
                   "Check charging time and top speed",
                   "Check service centre coverage in Bengaluru"
                 ]
+              },
+              "step_errors": {
+                "planner": null
+              },
+              "attempts": {
+                "planner": 1
               }
             },
             "tool_name": null,
@@ -796,7 +1082,14 @@
             "error_message": null,
             "flags": [],
             "is_injected": false,
-            "metadata": {}
+            "metadata": {
+              "step": "planner",
+              "attempt": 1,
+              "merge": {
+                "step_errors": "merge",
+                "attempts": "merge"
+              }
+            }
           },
           "state_snapshot": {
             "task": "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?",
@@ -806,6 +1099,12 @@
                 "Check charging time and top speed",
                 "Check service centre coverage in Bengaluru"
               ]
+            },
+            "step_errors": {
+              "planner": null
+            },
+            "attempts": {
+              "planner": 1
             }
           }
         },
@@ -829,7 +1128,9 @@
             "input_payload": null,
             "output_payload": {
               "updated_fields": [
-                "plan"
+                "attempts",
+                "plan",
+                "step_errors"
               ]
             },
             "tool_name": null,
@@ -839,7 +1140,10 @@
             "error_message": null,
             "flags": [],
             "is_injected": false,
-            "metadata": {}
+            "metadata": {
+              "step": "planner",
+              "attempt": 1
+            }
           },
           "state_snapshot": {
             "task": "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?",
@@ -849,6 +1153,12 @@
                 "Check charging time and top speed",
                 "Check service centre coverage in Bengaluru"
               ]
+            },
+            "step_errors": {
+              "planner": null
+            },
+            "attempts": {
+              "planner": 1
             }
           }
         },
@@ -867,9 +1177,269 @@
             ],
             "event_type": "agent_started",
             "status": "started",
+            "agent_name": "plan_gate",
+            "node_name": "plan_gate",
+            "started_at": "2026-12-19T09:00:00.600000Z",
+            "ended_at": null,
+            "input_payload": {
+              "state": {
+                "task": "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?",
+                "plan": {
+                  "tasks": [
+                    "Look up price and real-world range for each scooter",
+                    "Check charging time and top speed",
+                    "Check service centre coverage in Bengaluru"
+                  ]
+                },
+                "step_errors": {
+                  "planner": null
+                }
+              }
+            },
+            "output_payload": null,
+            "tool_name": null,
+            "model_name": null,
+            "usage": null,
+            "error_type": null,
+            "error_message": null,
+            "flags": [],
+            "is_injected": false,
+            "metadata": {
+              "step": "planner",
+              "attempt": 1
+            }
+          },
+          "state_snapshot": {
+            "task": "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?",
+            "plan": {
+              "tasks": [
+                "Look up price and real-world range for each scooter",
+                "Check charging time and top speed",
+                "Check service centre coverage in Bengaluru"
+              ]
+            },
+            "step_errors": {
+              "planner": null
+            },
+            "attempts": {
+              "planner": 1
+            }
+          }
+        },
+        {
+          "index": 6,
+          "event": {
+            "event_id": "50c684b0-ca83-5b5b-a93f-da2056f6f3a9",
+            "schema_version": "1.0",
+            "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
+            "project_id": "demo",
+            "trace_id": "5c4ce600-1685-548b-ba40-1d0396cd73d3",
+            "sequence": 7,
+            "parent_event_id": "cf1d8bc0-2f63-51e4-8c83-14c1052ee076",
+            "caused_by_event_ids": [],
+            "event_type": "validation_result",
+            "status": "succeeded",
+            "agent_name": "plan_gate",
+            "node_name": "plan_gate",
+            "started_at": "2026-12-19T09:00:00.700000Z",
+            "ended_at": "2026-12-19T09:00:00.740000Z",
+            "input_payload": {
+              "gate": "plan_gate",
+              "attempt": 1
+            },
+            "output_payload": {
+              "gate": "plan_gate",
+              "step": "planner",
+              "attempt": 1,
+              "max_attempts": 2,
+              "verdict": "pass",
+              "failed_claims": [],
+              "warnings": []
+            },
+            "tool_name": null,
+            "model_name": null,
+            "usage": null,
+            "error_type": null,
+            "error_message": null,
+            "flags": [],
+            "is_injected": false,
+            "metadata": {
+              "step": "planner",
+              "attempt": 1
+            }
+          },
+          "state_snapshot": {
+            "task": "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?",
+            "plan": {
+              "tasks": [
+                "Look up price and real-world range for each scooter",
+                "Check charging time and top speed",
+                "Check service centre coverage in Bengaluru"
+              ]
+            },
+            "step_errors": {
+              "planner": null
+            },
+            "attempts": {
+              "planner": 1
+            }
+          }
+        },
+        {
+          "index": 7,
+          "event": {
+            "event_id": "de52891b-6d0b-5f06-b3cb-1e76cd4e8200",
+            "schema_version": "1.0",
+            "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
+            "project_id": "demo",
+            "trace_id": "5c4ce600-1685-548b-ba40-1d0396cd73d3",
+            "sequence": 8,
+            "parent_event_id": "cf1d8bc0-2f63-51e4-8c83-14c1052ee076",
+            "caused_by_event_ids": [],
+            "event_type": "state_update",
+            "status": "succeeded",
+            "agent_name": "plan_gate",
+            "node_name": "plan_gate",
+            "started_at": "2026-12-19T09:00:00.800000Z",
+            "ended_at": "2026-12-19T09:00:00.840000Z",
+            "input_payload": null,
+            "output_payload": {
+              "gates": {
+                "planner": {
+                  "gate": "plan_gate",
+                  "step": "planner",
+                  "attempt": 1,
+                  "max_attempts": 2,
+                  "verdict": "pass",
+                  "failed_claims": [],
+                  "warnings": []
+                }
+              }
+            },
+            "tool_name": null,
+            "model_name": null,
+            "usage": null,
+            "error_type": null,
+            "error_message": null,
+            "flags": [],
+            "is_injected": false,
+            "metadata": {
+              "step": "planner",
+              "attempt": 1,
+              "merge": {
+                "gates": "merge"
+              }
+            }
+          },
+          "state_snapshot": {
+            "task": "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?",
+            "plan": {
+              "tasks": [
+                "Look up price and real-world range for each scooter",
+                "Check charging time and top speed",
+                "Check service centre coverage in Bengaluru"
+              ]
+            },
+            "step_errors": {
+              "planner": null
+            },
+            "attempts": {
+              "planner": 1
+            },
+            "gates": {
+              "planner": {
+                "gate": "plan_gate",
+                "step": "planner",
+                "attempt": 1,
+                "max_attempts": 2,
+                "verdict": "pass",
+                "failed_claims": [],
+                "warnings": []
+              }
+            }
+          }
+        },
+        {
+          "index": 8,
+          "event": {
+            "event_id": "564a9ced-0528-573d-bdb6-f55c8b3468cc",
+            "schema_version": "1.0",
+            "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
+            "project_id": "demo",
+            "trace_id": "5c4ce600-1685-548b-ba40-1d0396cd73d3",
+            "sequence": 9,
+            "parent_event_id": "cf1d8bc0-2f63-51e4-8c83-14c1052ee076",
+            "caused_by_event_ids": [],
+            "event_type": "agent_completed",
+            "status": "succeeded",
+            "agent_name": "plan_gate",
+            "node_name": "plan_gate",
+            "started_at": "2026-12-19T09:00:00.600000Z",
+            "ended_at": "2026-12-19T09:00:00.940000Z",
+            "input_payload": null,
+            "output_payload": {
+              "updated_fields": [
+                "gates"
+              ]
+            },
+            "tool_name": null,
+            "model_name": null,
+            "usage": null,
+            "error_type": null,
+            "error_message": null,
+            "flags": [],
+            "is_injected": false,
+            "metadata": {
+              "step": "planner",
+              "attempt": 1
+            }
+          },
+          "state_snapshot": {
+            "task": "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?",
+            "plan": {
+              "tasks": [
+                "Look up price and real-world range for each scooter",
+                "Check charging time and top speed",
+                "Check service centre coverage in Bengaluru"
+              ]
+            },
+            "step_errors": {
+              "planner": null
+            },
+            "attempts": {
+              "planner": 1
+            },
+            "gates": {
+              "planner": {
+                "gate": "plan_gate",
+                "step": "planner",
+                "attempt": 1,
+                "max_attempts": 2,
+                "verdict": "pass",
+                "failed_claims": [],
+                "warnings": []
+              }
+            }
+          }
+        },
+        {
+          "index": 9,
+          "event": {
+            "event_id": "943fbc25-409d-5a24-8721-4d8776503a51",
+            "schema_version": "1.0",
+            "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
+            "project_id": "demo",
+            "trace_id": "5c4ce600-1685-548b-ba40-1d0396cd73d3",
+            "sequence": 10,
+            "parent_event_id": "f3526262-c946-5f68-af54-c7169cb16569",
+            "caused_by_event_ids": [
+              "4a9e8e00-ae4e-5786-b471-5d60d93cc79c"
+            ],
+            "event_type": "agent_started",
+            "status": "started",
             "agent_name": "research",
             "node_name": "research",
-            "started_at": "2026-12-19T09:00:00.600000Z",
+            "started_at": "2026-12-19T09:00:01Z",
             "ended_at": null,
             "input_payload": {
               "state": {
@@ -891,7 +1461,10 @@
             "error_message": null,
             "flags": [],
             "is_injected": false,
-            "metadata": {}
+            "metadata": {
+              "step": "research",
+              "attempt": 1
+            }
           },
           "state_snapshot": {
             "task": "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?",
@@ -901,26 +1474,43 @@
                 "Check charging time and top speed",
                 "Check service centre coverage in Bengaluru"
               ]
+            },
+            "step_errors": {
+              "planner": null
+            },
+            "attempts": {
+              "planner": 1
+            },
+            "gates": {
+              "planner": {
+                "gate": "plan_gate",
+                "step": "planner",
+                "attempt": 1,
+                "max_attempts": 2,
+                "verdict": "pass",
+                "failed_claims": [],
+                "warnings": []
+              }
             }
           }
         },
         {
-          "index": 6,
+          "index": 10,
           "event": {
-            "event_id": "50c684b0-ca83-5b5b-a93f-da2056f6f3a9",
+            "event_id": "761f8f5c-94c2-5024-8b8a-cb0666301741",
             "schema_version": "1.0",
             "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
             "project_id": "demo",
             "trace_id": "5c4ce600-1685-548b-ba40-1d0396cd73d3",
-            "sequence": 7,
-            "parent_event_id": "cf1d8bc0-2f63-51e4-8c83-14c1052ee076",
+            "sequence": 11,
+            "parent_event_id": "943fbc25-409d-5a24-8721-4d8776503a51",
             "caused_by_event_ids": [],
             "event_type": "injected_fault",
             "status": "succeeded",
             "agent_name": "research",
             "node_name": "research",
-            "started_at": "2026-12-19T09:00:00.700000Z",
-            "ended_at": "2026-12-19T09:00:00.740000Z",
+            "started_at": "2026-12-19T09:00:01.100000Z",
+            "ended_at": "2026-12-19T09:00:01.140000Z",
             "input_payload": {
               "kind": "tool_error",
               "target_agent": "research",
@@ -940,7 +1530,10 @@
             "error_message": null,
             "flags": [],
             "is_injected": false,
-            "metadata": {}
+            "metadata": {
+              "step": "research",
+              "attempt": 1
+            }
           },
           "state_snapshot": {
             "task": "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?",
@@ -950,26 +1543,43 @@
                 "Check charging time and top speed",
                 "Check service centre coverage in Bengaluru"
               ]
+            },
+            "step_errors": {
+              "planner": null
+            },
+            "attempts": {
+              "planner": 1
+            },
+            "gates": {
+              "planner": {
+                "gate": "plan_gate",
+                "step": "planner",
+                "attempt": 1,
+                "max_attempts": 2,
+                "verdict": "pass",
+                "failed_claims": [],
+                "warnings": []
+              }
             }
           }
         },
         {
-          "index": 7,
+          "index": 11,
           "event": {
-            "event_id": "de52891b-6d0b-5f06-b3cb-1e76cd4e8200",
+            "event_id": "889739be-aaec-5b11-b6e9-c2c45a4c5325",
             "schema_version": "1.0",
             "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
             "project_id": "demo",
             "trace_id": "5c4ce600-1685-548b-ba40-1d0396cd73d3",
-            "sequence": 8,
-            "parent_event_id": "cf1d8bc0-2f63-51e4-8c83-14c1052ee076",
+            "sequence": 12,
+            "parent_event_id": "943fbc25-409d-5a24-8721-4d8776503a51",
             "caused_by_event_ids": [],
             "event_type": "tool_call",
             "status": "failed",
             "agent_name": "research",
             "node_name": "research",
-            "started_at": "2026-12-19T09:00:00.800000Z",
-            "ended_at": "2026-12-19T09:00:00.840000Z",
+            "started_at": "2026-12-19T09:00:01.200000Z",
+            "ended_at": "2026-12-19T09:00:01.240000Z",
             "input_payload": {
               "args": [
                 "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?"
@@ -988,6 +1598,8 @@
             ],
             "is_injected": true,
             "metadata": {
+              "step": "research",
+              "attempt": 1,
               "fault_kind": "tool_error",
               "target_agent": "research",
               "original_value": null,
@@ -1003,26 +1615,43 @@
                 "Check charging time and top speed",
                 "Check service centre coverage in Bengaluru"
               ]
+            },
+            "step_errors": {
+              "planner": null
+            },
+            "attempts": {
+              "planner": 1
+            },
+            "gates": {
+              "planner": {
+                "gate": "plan_gate",
+                "step": "planner",
+                "attempt": 1,
+                "max_attempts": 2,
+                "verdict": "pass",
+                "failed_claims": [],
+                "warnings": []
+              }
             }
           }
         },
         {
-          "index": 8,
+          "index": 12,
           "event": {
-            "event_id": "564a9ced-0528-573d-bdb6-f55c8b3468cc",
+            "event_id": "51c31e15-6c23-5dc3-bc9b-6b70acee7a42",
             "schema_version": "1.0",
             "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
             "project_id": "demo",
             "trace_id": "5c4ce600-1685-548b-ba40-1d0396cd73d3",
-            "sequence": 9,
-            "parent_event_id": "cf1d8bc0-2f63-51e4-8c83-14c1052ee076",
+            "sequence": 13,
+            "parent_event_id": "943fbc25-409d-5a24-8721-4d8776503a51",
             "caused_by_event_ids": [],
             "event_type": "agent_completed",
             "status": "failed",
             "agent_name": "research",
             "node_name": "research",
-            "started_at": "2026-12-19T09:00:00.600000Z",
-            "ended_at": "2026-12-19T09:00:00.940000Z",
+            "started_at": "2026-12-19T09:00:01Z",
+            "ended_at": "2026-12-19T09:00:01.340000Z",
             "input_payload": null,
             "output_payload": null,
             "tool_name": null,
@@ -1034,7 +1663,10 @@
               "injected"
             ],
             "is_injected": false,
-            "metadata": {}
+            "metadata": {
+              "step": "research",
+              "attempt": 1
+            }
           },
           "state_snapshot": {
             "task": "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?",
@@ -1044,28 +1676,45 @@
                 "Check charging time and top speed",
                 "Check service centre coverage in Bengaluru"
               ]
+            },
+            "step_errors": {
+              "planner": null
+            },
+            "attempts": {
+              "planner": 1
+            },
+            "gates": {
+              "planner": {
+                "gate": "plan_gate",
+                "step": "planner",
+                "attempt": 1,
+                "max_attempts": 2,
+                "verdict": "pass",
+                "failed_claims": [],
+                "warnings": []
+              }
             }
           }
         },
         {
-          "index": 9,
+          "index": 13,
           "event": {
-            "event_id": "943fbc25-409d-5a24-8721-4d8776503a51",
+            "event_id": "7c4bc183-e7bc-53bf-bdc8-515b5e8cad88",
             "schema_version": "1.0",
             "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
             "project_id": "demo",
             "trace_id": "5c4ce600-1685-548b-ba40-1d0396cd73d3",
-            "sequence": 10,
+            "sequence": 14,
             "parent_event_id": "f3526262-c946-5f68-af54-c7169cb16569",
             "caused_by_event_ids": [
-              "564a9ced-0528-573d-bdb6-f55c8b3468cc"
+              "51c31e15-6c23-5dc3-bc9b-6b70acee7a42"
             ],
             "event_type": "error",
             "status": "failed",
             "agent_name": null,
             "node_name": null,
-            "started_at": "2026-12-19T09:00:01Z",
-            "ended_at": "2026-12-19T09:00:01.040000Z",
+            "started_at": "2026-12-19T09:00:01.400000Z",
+            "ended_at": "2026-12-19T09:00:01.440000Z",
             "input_payload": null,
             "output_payload": null,
             "tool_name": null,
@@ -1087,26 +1736,43 @@
                 "Check charging time and top speed",
                 "Check service centre coverage in Bengaluru"
               ]
+            },
+            "step_errors": {
+              "planner": null
+            },
+            "attempts": {
+              "planner": 1
+            },
+            "gates": {
+              "planner": {
+                "gate": "plan_gate",
+                "step": "planner",
+                "attempt": 1,
+                "max_attempts": 2,
+                "verdict": "pass",
+                "failed_claims": [],
+                "warnings": []
+              }
             }
           }
         },
         {
-          "index": 10,
+          "index": 14,
           "event": {
-            "event_id": "761f8f5c-94c2-5024-8b8a-cb0666301741",
+            "event_id": "9c675200-8559-518f-b87c-6e619ea924c1",
             "schema_version": "1.0",
             "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
             "project_id": "demo",
             "trace_id": "5c4ce600-1685-548b-ba40-1d0396cd73d3",
-            "sequence": 11,
+            "sequence": 15,
             "parent_event_id": "f3526262-c946-5f68-af54-c7169cb16569",
             "caused_by_event_ids": [],
             "event_type": "run_completed",
             "status": "failed",
             "agent_name": null,
             "node_name": null,
-            "started_at": "2026-12-19T09:00:01.100000Z",
-            "ended_at": "2026-12-19T09:00:01.140000Z",
+            "started_at": "2026-12-19T09:00:01.500000Z",
+            "ended_at": "2026-12-19T09:00:01.540000Z",
             "input_payload": null,
             "output_payload": null,
             "tool_name": null,
@@ -1126,6 +1792,23 @@
                 "Check charging time and top speed",
                 "Check service centre coverage in Bengaluru"
               ]
+            },
+            "step_errors": {
+              "planner": null
+            },
+            "attempts": {
+              "planner": 1
+            },
+            "gates": {
+              "planner": {
+                "gate": "plan_gate",
+                "step": "planner",
+                "attempt": 1,
+                "max_attempts": 2,
+                "verdict": "pass",
+                "failed_claims": [],
+                "warnings": []
+              }
             }
           }
         }
@@ -1133,7 +1816,7 @@
     },
     "analytics": {
       "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
-      "duration_ms": 1040,
+      "duration_ms": 1440,
       "input_tokens": 420,
       "output_tokens": 80,
       "estimated_cost_usd": null,
@@ -1148,7 +1831,22 @@
           "input_tokens": 420,
           "output_tokens": 80,
           "estimated_cost_usd": null,
-          "tool_latency_ms": null
+          "tool_latency_ms": null,
+          "executions": 1,
+          "attempts": 1
+        },
+        {
+          "agent_name": "plan_gate",
+          "duration_ms": 340,
+          "llm_calls": 0,
+          "tool_calls": 0,
+          "retries": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "estimated_cost_usd": 0.0,
+          "tool_latency_ms": null,
+          "executions": 1,
+          "attempts": 1
         },
         {
           "agent_name": "research",
@@ -1159,7 +1857,9 @@
           "input_tokens": 0,
           "output_tokens": 0,
           "estimated_cost_usd": 0.0,
-          "tool_latency_ms": 40
+          "tool_latency_ms": 40,
+          "executions": 1,
+          "attempts": 1
         }
       ]
     },
@@ -1180,10 +1880,16 @@
       "fault_detected": true,
       "root_cause_correct": true,
       "root_cause_confidence": "confirmed",
-      "duration_ms": 1040,
+      "duration_ms": 1440,
       "llm_calls": 1,
       "retries": 0,
       "total_tokens": 500,
+      "step_attempts": {
+        "planner": 1
+      },
+      "gate_rejections": 0,
+      "first_pass": true,
+      "memory_drift": 0,
       "quality_score": 100.0,
       "passed": true,
       "issues": [

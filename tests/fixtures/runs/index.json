@@ -20,13 +20,13 @@
   {
     "name": "corrupt_state",
     "file": "corrupt_state.json",
-    "description": "Sandbox run: Research's `facts` update is removed; Analysis fails for missing input.",
+    "description": "Sandbox run: Research's `facts` update is removed on every attempt; the research gate retries once, then halts the run.",
     "status": "failed"
   },
   {
     "name": "wrong_output",
     "file": "wrong_output.json",
-    "description": "Sandbox run: Analysis's recommendation is swapped; Validator catches the mismatch.",
+    "description": "Sandbox run: Analysis's recommendation is swapped on every attempt; the analysis gate retries once, then halts the run.",
     "status": "failed"
   },
   {

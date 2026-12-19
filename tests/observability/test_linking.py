@@ -105,7 +105,8 @@ def test_exact_sequence_links_and_provenance(stores: tuple[SqlRunRepository, Sql
     assert a1.caused_by_event_ids == []
     assert a2.caused_by_event_ids == [c1.event_id]
     assert c2.caused_by_event_ids == [search.event_id]
-    assert result["_provenance"] == {"notes": str(c1.event_id), "answer": str(c2.event_id)}
+    # each node returns only its own fields' producers; LangGraph merges them (merge_provenance)
+    assert result["_provenance"] == {"answer": str(c2.event_id)}
     assert su1.output_payload == {"notes": ["note about scooters"]}
     # honest usage and redaction
     assert llm.usage is None and llm.input_payload == {"api_key": "[REDACTED]", "q": "scooters"}

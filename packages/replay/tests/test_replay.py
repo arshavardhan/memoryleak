@@ -28,8 +28,16 @@ def test_snapshots_rebuild_state_from_diffs() -> None:
     assert [s.event.sequence for s in t.steps] == sorted(e.sequence or 0 for e in f.events)
     assert t.steps[0].state_snapshot == {"task": f.run.task}
     final = t.steps[-1].state_snapshot
-    assert set(final) == {"task", "plan", "facts", "report", "validation"}
+    assert {"task", "plan", "products", "facts", "report", "validation", "gates", "attempts"} <= set(final)
     assert final["validation"]["verdict"] == "pass" and len(final["facts"]) == 20
+    # reducer fields are rebuilt the way LangGraph merged them
+    assert len(final["research_results"]) == 4  # appended by 4 parallel workers
+    assert final["attempts"] == {"planner": 1, "research": 1, "analysis": 1}
+    assert {g: v["verdict"] for g, v in final["gates"].items()} == {
+        "planner": "pass",
+        "research": "pass",
+        "analysis": "pass",
+    }
     # state only changes at state_update steps
     for prev, step in zip(t.steps, t.steps[1:], strict=False):
         if step.event.event_type is not EventType.STATE_UPDATE:
@@ -93,3 +101,26 @@ print("ok", len(t.steps))
     assert out.returncode == 0, out.stderr
     assert out.stdout.startswith("ok ")
     assert json.loads((ROOT / "tests/fixtures/runs/memory_poison.json").read_text())["run"]["status"] == "failed"
+
+
+def test_apply_update_follows_recorded_merge_rules() -> None:
+    from replay import apply_update
+
+    f = load("healthy")
+    update = next(e for e in f.events if e.event_type is EventType.STATE_UPDATE)
+    append = update.model_copy(
+        update={
+            "output_payload": {"r": [2], "d": {"b": 2}, "x": 1},
+            "metadata": {"merge": {"r": "append", "d": "merge"}},
+        }
+    )
+    assert apply_update({"r": [1], "d": {"a": 1}, "x": 0}, append) == {"r": [1, 2], "d": {"a": 1, "b": 2}, "x": 1}
+    plain = append.model_copy(update={"metadata": {}})
+    assert apply_update({"r": [1], "d": {"a": 1}}, plain) == {"r": [2], "d": {"b": 2}, "x": 1}
+
+
+def test_corrupt_state_replay_shows_two_attempts() -> None:
+    final = build_replay(load("corrupt_state").run, load("corrupt_state").events).steps[-1].state_snapshot
+    assert final["attempts"]["research"] == 2 and "facts" not in final
+    assert final["gates"]["research"]["verdict"] == "fail"
+    assert len(final["research_results"]) == 8  # 4 workers × 2 attempts, appended

@@ -25,6 +25,8 @@ class RunSummary(BaseModel):
     estimated_cost_usd: float | None
     root_cause_event_id: UUID | None
     event_count: int
+    require_approval: bool = False  # ADR 0004
+    awaiting_approval: bool = False  # ADR 0004: paused before the validator; approve or reject it
 
 
 class RunDetail(RunSummary):
@@ -33,6 +35,12 @@ class RunDetail(RunSummary):
 
 class RunCreated(BaseModel):
     run_id: UUID
+
+
+class RunResumed(BaseModel):
+    run_id: UUID
+    resumed_as: Literal["approval", "crash"]
+    next_steps: list[str]
 
 
 class Explanation(BaseModel):

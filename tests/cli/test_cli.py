@@ -29,7 +29,7 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
 def test_init_creates_home_token_and_database(home: Path) -> None:
     r = runner.invoke(main.app, ["init"])
     assert r.exit_code == 0, r.output
-    assert "token     created" in r.output and "schema 0001" in r.output
+    assert "token     created" in r.output and "schema 0002" in r.output
     if os.name != "nt":  # Windows has no Unix permission bits
         assert (home / "token").stat().st_mode & 0o777 == 0o600 and (home.stat().st_mode & 0o777) == 0o700
     again = runner.invoke(main.app, ["init"])
@@ -88,3 +88,17 @@ def test_score_and_eval_commands(home: Path) -> None:
     assert "EVAL PASSED" in e.output and "fault detection     100%" in e.output and out.exists()
     strict = runner.invoke(main.app, ["eval", "--healthy", "1", "--fault-repeats", "0", "--min-quality", "101"])
     assert strict.exit_code == 2  # threshold must be 0-100 (validation)
+
+
+def test_approval_flow_across_commands(home: Path) -> None:
+    runner.invoke(main.app, ["init"])
+    r = runner.invoke(main.app, ["run-demo", "--require-approval"])
+    assert r.exit_code == 0, r.output
+    assert "is waiting for approval" in r.output and "memoryleak approve" in r.output
+    run_id = r.output.split()[1]
+    a = runner.invoke(main.app, ["approve", run_id, "--note", "checked"])
+    assert a.exit_code == 0, a.output
+    assert "approved; continuing: approval" in a.output and "succeeded" in a.output
+    again = runner.invoke(main.app, ["approve", run_id])
+    assert again.exit_code == 1 and "already succeeded" in again.output
+    assert runner.invoke(main.app, ["resume", run_id]).exit_code == 1

@@ -177,7 +177,28 @@ def reset_demo(settings: Settings, project_id: str | None = None) -> dict[str, i
             counts["events"] = c.execute(
                 text("DELETE FROM events WHERE run_id IN (SELECT id FROM runs WHERE project_id = :p)"), sandbox
             ).rowcount
+            run_ids = [r[0] for r in c.execute(text("SELECT id FROM runs WHERE project_id = :p"), sandbox).all()]
             counts["runs"] = c.execute(text("DELETE FROM runs WHERE project_id = :p"), sandbox).rowcount
     finally:
         engine.dispose()
+    counts["checkpoints"] = _delete_checkpoints(settings, run_ids)
     return counts
+
+
+def _delete_checkpoints(settings: Settings, run_ids: list[str]) -> int:
+    """Drop the LangGraph checkpoints (thread_id = run id) of deleted runs."""
+    path = settings.checkpoint_path
+    if not path.exists() or not run_ids:
+        return 0
+    import sqlite3
+
+    from langgraph.checkpoint.sqlite import SqliteSaver
+
+    conn = sqlite3.connect(path)
+    try:
+        saver = SqliteSaver(conn)
+        for run_id in run_ids:
+            saver.delete_thread(run_id)
+    finally:
+        conn.close()
+    return len(run_ids)

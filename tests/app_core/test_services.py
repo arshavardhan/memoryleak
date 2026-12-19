@@ -30,7 +30,7 @@ def test_start_runs_in_background_and_stores_root_cause(container: Container) ->
     assert p.root_cause is not None and p.root_cause.confidence == "confirmed"
     root = container.query_service.get_event(p.root_cause.root_cause_event_id)  # type: ignore[arg-type]
     assert root.event_type is EventType.MEMORY_SAVE and root.is_injected
-    assert h.event_count == 43 and h.total_tokens == 1000 and h.estimated_cost_usd is None and h.duration_ms
+    assert h.event_count == 70 and h.total_tokens == 1000 and h.estimated_cost_usd is None and h.duration_ms
 
 
 def test_start_validates_input(container: Container) -> None:
@@ -80,7 +80,15 @@ def test_every_query(container: Container) -> None:
     window = q.get_replay(run_id, 5, 9)
     assert [s.index for s in window.steps] == [5, 6, 7, 8, 9]
     analytics = q.get_analytics(run_id)
-    assert [a.agent_name for a in analytics.per_agent] == ["planner", "research", "analysis", "validator"]
+    assert [a.agent_name for a in analytics.per_agent] == [
+        "planner",
+        "plan_gate",
+        "research",
+        "research_gate",
+        "analysis",
+        "analysis_gate",
+        "validator",
+    ]
     assert q.latest_run_id(failed_only=True) == run_id
     for bad in (lambda: q.get_run(uuid4()), lambda: q.get_event(uuid4()), lambda: q.get_graph(uuid4())):
         with pytest.raises(NotFound):
@@ -128,7 +136,7 @@ def test_initialize_token_and_doctor(tmp_path: Path) -> None:
 
     s = Settings(MEMORY_LEAK_HOME=tmp_path / "h", EMBEDDING_DIMENSIONS=16, _env_file=None)  # type: ignore[call-arg]
     report = initialize(s)
-    assert report.token_created and report.schema_revision == "0001" and report.pricing_seeded == 0
+    assert report.token_created and report.schema_revision == "0002" and report.pricing_seeded == 0
     token = read_token(s)
     assert token and len(token) >= 43
     if os.name != "nt":  # Windows has no Unix permission bits

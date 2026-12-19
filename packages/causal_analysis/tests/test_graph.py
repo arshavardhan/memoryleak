@@ -17,16 +17,21 @@ def test_matches_committed_expectation(name: str) -> None:
     assert graph(name).model_dump(mode="json") == load(name).expected["graph"]
 
 
+NODES = ["planner", "plan_gate", "research", "research_worker volta-x1", "research_worker zippa-city",
+         "research_worker kaveri-e2", "research_worker ampro-lite", "research_join", "research_gate", "analysis",
+         "analysis_gate", "validator"]  # fmt: skip
+
+
 def test_one_node_per_agent_with_folded_llm_usage() -> None:
     g = graph("healthy")
     agents = {n.label: n for n in g.nodes if n.kind == "agent"}
-    assert list(agents) == ["planner", "research", "analysis", "validator"]
+    assert list(agents) == NODES
     assert (agents["planner"].llm_calls, agents["planner"].tokens) == (1, 500)
     assert (agents["research"].llm_calls, agents["research"].tokens) == (0, 0)
     assert all(a.status.value == "succeeded" for a in agents.values())
     kinds = [n.kind for n in g.nodes]
     assert kinds.count("memory_save") == 20 and kinds.count("memory_search") == 5
-    assert kinds.count("tool") == 1 and kinds.count("validation") == 1 and "fault" not in kinds
+    assert kinds.count("tool") == 1 and kinds.count("validation") == 4 and "fault" not in kinds
     assert not any(n.is_root_cause or n.on_impact_path for n in g.nodes)
 
 

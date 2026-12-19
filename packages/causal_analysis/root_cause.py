@@ -24,8 +24,47 @@ def is_confirmed(e: Event) -> bool:
     return e.is_injected or e.status is EventStatus.FAILED or bool(CONFIRMING_FLAGS & set(e.flags))
 
 
-def terminal_failure(events: list[Event]) -> Event | None:
+def latest_attempts(events: list[Event]) -> dict[str, int]:
+    """Highest attempt recorded per retryable step (events carry metadata step/attempt)."""
+    out: dict[str, int] = {}
+    for e in events:
+        step, attempt = e.metadata.get("step"), e.metadata.get("attempt")
+        if isinstance(step, str) and isinstance(attempt, int):
+            out[step] = max(out.get(step, 0), attempt)
+    return out
+
+
+def is_superseded(e: Event, latest: dict[str, int]) -> bool:
+    """From an attempt that a gate rejected and the workflow retried: not the run's final word."""
+    step, attempt = e.metadata.get("step"), e.metadata.get("attempt")
+    return isinstance(step, str) and isinstance(attempt, int) and attempt < latest.get(step, attempt)
+
+
+def _after_last_resume(events: list[Event]) -> list[Event]:
+    """A resumed run recovered from what failed before it resumed: consider only what came after."""
     ordered = sorted(events, key=lambda e: e.sequence or 0)
+    marks = [i for i, e in enumerate(ordered) if e.event_type is EventType.STATE_UPDATE and e.metadata.get("resumed")]
+    return ordered[marks[-1] + 1 :] if marks else ordered
+
+
+def _retry_evidence(events: list[Event]) -> list[str]:
+    lines = []
+    for e in sorted(events, key=lambda e: e.sequence or 0):
+        if e.event_type is EventType.VALIDATION_RESULT and "gate_retry" in e.flags:
+            out = e.output_payload or {}
+            problems = [
+                f"{p.get('check')} {p.get('fact_key')}" for p in out.get("failed_claims") or [] if isinstance(p, dict)
+            ]
+            lines.append(
+                f"{out.get('gate')} rejected {out.get('step')} attempt {out.get('attempt')} of "
+                f"{out.get('max_attempts')} ({'; '.join(problems[:4]) or 'no detail'}) and retried it"
+            )
+    return lines
+
+
+def terminal_failure(events: list[Event]) -> Event | None:
+    latest = latest_attempts(events)
+    ordered = [e for e in _after_last_resume(events) if not is_superseded(e, latest)]
     validations = [e for e in ordered if e.event_type is EventType.VALIDATION_RESULT and e.status is EventStatus.FAILED]
     if validations:
         return validations[-1]
@@ -93,8 +132,9 @@ def analyze_run(run: Run, events: list[Event], deps: list[Dependency]) -> RootCa
         return _none(run, "No failure was recorded in this run.")
 
     idx = LinkIndex(events, deps)
+    latest = latest_attempts(events)
     ancestors = idx.reachable(terminal.event_id, idx.upstream)
-    faulty = [a for a in ancestors if is_faulty(idx.events[a])]
+    faulty = [a for a in ancestors if is_faulty(idx.events[a]) and not is_superseded(idx.events[a], latest)]
     root_id = min(faulty, key=idx.seq) if faulty else terminal.event_id
     root = idx.events[root_id]
     evidence: list[str] = []
@@ -135,6 +175,7 @@ def analyze_run(run: Run, events: list[Event], deps: list[Dependency]) -> RootCa
                 f"link {describe(idx.events[producer])} → {describe(idx.events[consumer])} was not recorded by the "
                 "search; it is derived from the search's recorded results (version written by that save)"
             )
+    evidence.extend(_retry_evidence(events))
     evidence.extend(_terminal_evidence(terminal))
 
     if root_id == terminal.event_id:

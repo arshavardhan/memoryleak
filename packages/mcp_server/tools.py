@@ -173,12 +173,19 @@ class McpTools:
 
         return self._safe(go)
 
-    def search_memory(self, query: str, project_id: str | None = None, user_id: str | None = "baseline") -> ToolOutput:
+    def search_memory(
+        self,
+        query: str,
+        project_id: str | None = None,
+        user_id: str | None = "baseline",
+        min_similarity: float | None = None,
+    ) -> ToolOutput:
         def go() -> ToolOutput:
             scope = Scope(project_id=project_id or self.c.settings.DEFAULT_PROJECT_ID, user_id=user_id or None)
-            hits = self.c.memory_query_service.search(scope, query, 10)
+            hits = self.c.memory_query_service.search(scope, query, 10, threshold=min_similarity)
             lines = [
-                f"{h.score:.4f} {h.fact.fact_key} v{h.fact.version}: {h.fact.content} "
+                f"{h.score:.4f} sim={'n/a' if h.similarity is None else f'{h.similarity:.2f}'} "
+                f"{h.fact.fact_key} v{h.fact.version}: {h.fact.content} "
                 f"(written by {h.fact.created_by_agent or 'unknown'}, run {_short(h.fact.source_run_id)})"
                 for h in hits
             ]

@@ -115,6 +115,22 @@ def trace_checks(events: list[Event], deps: list[Dependency]) -> tuple[int, int,
     return passed, checks, derived, issues
 
 
+def gate_stats(events: list[Event]) -> tuple[dict[str, int], int, bool | None, int]:
+    """(attempts per gated step, gate rejections, every gate passed first time?, drift warnings)."""
+    attempts: dict[str, int] = {}
+    rejections = 0
+    drift = 0
+    gates = [e for e in events if e.event_type is EventType.VALIDATION_RESULT and e.metadata.get("step")]
+    for e in gates:
+        step, attempt = str(e.metadata["step"]), e.metadata.get("attempt")
+        if isinstance(attempt, int):
+            attempts[step] = max(attempts.get(step, 0), attempt)
+        out = e.output_payload or {}
+        rejections += int(out.get("verdict") in ("retry", "fail"))
+        drift += len(out.get("warnings") or [])
+    return attempts, rejections, (rejections == 0) if gates else None, drift
+
+
 def score_run(
     run: Run,
     events: list[Event],
@@ -173,6 +189,13 @@ def score_run(
         if not root_ok:
             issues.append("root cause is not the injected step")
 
+    step_attempts, rejections, first_pass, drift = gate_stats(ordered)
+    for step, n in step_attempts.items():
+        if n > 1:
+            issues.append(f"step {step} needed {n} attempts (a gate rejected attempt {n - 1})")
+    if drift:
+        issues.append(f"{drift} retrieved fact(s) differ from the baseline value (memory drift)")
+
     llm = [e for e in ordered if e.event_type is EventType.LLM_CALL]
     tokens = (
         None
@@ -219,6 +242,10 @@ def score_run(
         llm_calls=len(llm),
         retries=sum(int(e.metadata.get("retries", 0) or 0) for e in llm),
         total_tokens=tokens,
+        step_attempts=step_attempts,
+        gate_rejections=rejections,
+        first_pass=first_pass,
+        memory_drift=drift,
         quality_score=score,
         passed=passed,
         issues=issues,

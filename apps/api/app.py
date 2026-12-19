@@ -17,7 +17,14 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.cors import CORSMiddleware
 from starlette.websockets import WebSocketDisconnect, WebSocketState
 
-from api.schemas import ErrorResponse, FlagRequest, InjectFailureRequest, MemorySearchRequest, StartRunRequest
+from api.schemas import (
+    ApproveRequest,
+    ErrorResponse,
+    FlagRequest,
+    InjectFailureRequest,
+    MemorySearchRequest,
+    StartRunRequest,
+)
 from api.security import ApiGuard, HostGuard
 from app_core import (
     Container,
@@ -26,6 +33,7 @@ from app_core import (
     Health,
     RunCreated,
     RunDetail,
+    RunResumed,
     RunScore,
     RunSummary,
     read_token,
@@ -137,7 +145,9 @@ def create_app(container: Container, *, token: str | None = None, web_dist: Path
 
     @app.post("/api/runs", response_model=RunCreated, status_code=202, responses=ERRORS, tags=["runs"])
     async def start_run(body: StartRunRequest) -> RunCreated:
-        return RunCreated(run_id=await call(runs.start, body.task, body.faults))
+        return RunCreated(
+            run_id=await call(lambda: runs.start(body.task, body.faults, require_approval=body.require_approval))
+        )
 
     @app.get("/api/runs", response_model=list[RunSummary], responses=ERRORS, tags=["runs"])
     async def list_runs(limit: int = Query(50, ge=1, le=200)) -> list[RunSummary]:
@@ -185,13 +195,30 @@ def create_app(container: Container, *, token: str | None = None, web_dist: Path
     async def inject_failure(run_id: UUID, body: InjectFailureRequest) -> RunCreated:
         return RunCreated(run_id=await call(runs.inject_failure, run_id, body.faults))
 
+    @app.post("/api/runs/{run_id}/approve", response_model=RunResumed, status_code=202, responses=ERRORS, tags=["runs"])
+    async def approve(run_id: UUID, body: ApproveRequest) -> RunResumed:
+        return await call(runs.approve, run_id, body.decision, body.note)
+
+    @app.post("/api/runs/{run_id}/resume", response_model=RunResumed, status_code=202, responses=ERRORS, tags=["runs"])
+    async def resume(run_id: UUID) -> RunResumed:
+        return await call(runs.resume, run_id)
+
     @app.post("/api/events/{event_id}/flag", response_model=Event, responses=ERRORS, tags=["runs"])
     async def flag_event(event_id: UUID, body: FlagRequest) -> Event:
         return await call(runs.flag_event, event_id, body.reason)
 
     @app.post("/api/memory/search", response_model=list[SearchResult], responses=ERRORS, tags=["memory"])
     async def search_memory(body: MemorySearchRequest) -> list[SearchResult]:
-        return await call(memory.search, body.scope, body.query, body.limit)
+        return await call(
+            lambda: memory.search(
+                body.scope,
+                body.query,
+                body.limit,
+                filter=body.filter,
+                threshold=body.threshold,
+                include_forgotten=body.include_forgotten,
+            )
+        )
 
     @app.get("/api/memory/facts/{fact_id}/history", response_model=list[FactVersion], responses=ERRORS, tags=["memory"])
     async def fact_history(

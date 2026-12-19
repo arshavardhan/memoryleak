@@ -6,9 +6,10 @@ import logging
 import threading
 from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
+from typing import Any
 from uuid import UUID
 
-from app_core.models import Explanation, RunDetail, RunSummary
+from app_core.models import Explanation, RunDetail, RunResumed, RunSummary
 from causal_analysis.labels import describe
 from shared.errors import NotFound, ValidationFailed
 from shared.models import (
@@ -37,6 +38,7 @@ Analytics = Callable[[Run, list[Event], Callable[[str], Pricing | None]], RunAna
 
 MAX_TASK_CHARS = 2000
 MAX_FAULTS = 5
+MAX_NOTE_CHARS = 1000
 
 
 class RunService:
@@ -52,11 +54,15 @@ class RunService:
         default_project: str,
         default_task: str,
         max_workers: int = 2,
+        resume: Callable[[UUID, dict[str, Any] | None], None] | None = None,
+        resume_check: Callable[[UUID], tuple[str, list[str]]] | None = None,
     ) -> None:
         self._runs = runs
         self._events = events
         self._execute = execute
         self._analyze = analyze
+        self._resume = resume
+        self._resume_check = resume_check
         self._default_project = default_project
         self._default_task = default_task
         self._pool = ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="memoryleak-run")
@@ -64,7 +70,12 @@ class RunService:
         self._lock = threading.Lock()
 
     def start(
-        self, task: str | None = None, faults: list[FaultSpec] | None = None, project_id: str | None = None
+        self,
+        task: str | None = None,
+        faults: list[FaultSpec] | None = None,
+        project_id: str | None = None,
+        *,
+        require_approval: bool = False,
     ) -> UUID:
         task = (task or "").strip() or self._default_task
         faults = list(faults or [])
@@ -72,10 +83,57 @@ class RunService:
             raise ValidationFailed(f"task exceeds {MAX_TASK_CHARS} characters")
         if len(faults) > MAX_FAULTS:
             raise ValidationFailed(f"at most {MAX_FAULTS} faults per run")
-        run_id = self._runs.create(project_id or self._default_project, task, faults, is_sandbox=bool(faults))
-        with self._lock:
-            self._futures[run_id] = self._pool.submit(self._run_and_analyze, run_id)
+        if require_approval and self._resume is None:
+            raise ValidationFailed("approval needs the workflow checkpointer, which is not configured")
+        run_id = self._runs.create(
+            project_id or self._default_project,
+            task,
+            faults,
+            is_sandbox=bool(faults),
+            require_approval=require_approval,
+        )
+        self._submit(run_id, lambda: self._execute(run_id))
         return run_id
+
+    def approve(self, run_id: UUID, decision: str, note: str | None = None) -> RunResumed:
+        """A person's decision on a run paused for approval: "approve" continues to the validator,
+        "reject" fails the run (recorded, with the note)."""
+        decision = decision.strip().lower()
+        if decision not in ("approve", "reject"):
+            raise ValidationFailed("decision must be 'approve' or 'reject'")
+        if note is not None and len(note) > MAX_NOTE_CHARS:
+            raise ValidationFailed(f"note exceeds {MAX_NOTE_CHARS} characters")
+        kind, pending = self._check(run_id)
+        if kind != "approval":
+            raise ValidationFailed("the run is not waiting for approval")
+        self._submit(run_id, lambda: self._resume_now(run_id, {"decision": decision, "note": note}))
+        return RunResumed(run_id=run_id, resumed_as="approval", next_steps=pending)
+
+    def resume(self, run_id: UUID) -> RunResumed:
+        """Continue a run that crashed partway, from its last checkpoint."""
+        kind, pending = self._check(run_id)
+        if kind != "crash":
+            raise ValidationFailed("the run is waiting for approval: approve or reject it instead")
+        self._submit(run_id, lambda: self._resume_now(run_id, None))
+        return RunResumed(run_id=run_id, resumed_as="crash", next_steps=pending)
+
+    def _check(self, run_id: UUID) -> tuple[str, list[str]]:
+        if self._resume_check is None or self._resume is None:
+            raise ValidationFailed("resume needs the workflow checkpointer, which is not configured")
+        if self._runs.get(run_id) is None:
+            raise NotFound(f"run {run_id} not found")
+        with self._lock:
+            if run_id in self._futures:
+                raise ValidationFailed("the run is busy; try again when it stops")
+        return self._resume_check(run_id)
+
+    def _resume_now(self, run_id: UUID, decision: dict[str, Any] | None) -> None:
+        assert self._resume is not None
+        self._resume(run_id, decision)
+
+    def _submit(self, run_id: UUID, work: Callable[[], None]) -> None:
+        with self._lock:
+            self._futures[run_id] = self._pool.submit(self._run_and_analyze, run_id, work)
 
     def inject_failure(self, run_id: UUID, faults: list[FaultSpec]) -> UUID:
         """Always a NEW sandbox run with the original task; the original run is untouched."""
@@ -113,12 +171,14 @@ class RunService:
     def shutdown(self, wait: bool = True) -> None:
         self._pool.shutdown(wait=wait)
 
-    def _run_and_analyze(self, run_id: UUID) -> None:
+    def _run_and_analyze(self, run_id: UUID, work: Callable[[], None]) -> None:
         try:
-            self._execute(run_id)  # run_workflow never raises; it records errors as events
+            work()  # the workflow never raises; it records errors as events
         finally:
             try:
-                self.analyze(run_id)
+                run = self._runs.get(run_id)
+                if run is not None and not run.awaiting_approval:  # a paused run has no outcome yet
+                    self.analyze(run_id)
             except Exception:
                 log.exception("root-cause analysis failed for run %s", run_id)
             with self._lock:
@@ -174,6 +234,8 @@ class QueryService:
             estimated_cost_usd=a.estimated_cost_usd,
             root_cause_event_id=run.root_cause.root_cause_event_id if run.root_cause else None,
             event_count=len(events),
+            require_approval=run.require_approval,
+            awaiting_approval=run.awaiting_approval,
         )
 
     def list_runs(self, limit: int = 50, project_id: str | None = None) -> list[RunSummary]:
@@ -228,17 +290,22 @@ class QueryService:
         events = {e.event_id: e for e in self._events.list(run_id)}
         short = str(run_id)[:8]
         if run.status is RunStatus.RUNNING:
+            waiting = run.awaiting_approval
             return Explanation(
                 run_id=run_id,
                 status=run.status,
                 confidence=None,
                 root_cause_event_id=None,
                 root_cause=None,
-                reason="The run is still in progress.",
+                reason="The run is waiting for approval." if waiting else "The run is still in progress.",
                 evidence=[],
                 impact_path=[],
                 affected_count=0,
-                text=f"Run {short} is still running; ask again when it has finished.",
+                text=(
+                    f"Run {short} passed its step gates and is waiting for a person to approve or reject it."
+                    if waiting
+                    else f"Run {short} is still running; ask again when it has finished."
+                ),
             )
         if report is None:
             return Explanation(
@@ -288,8 +355,19 @@ class MemoryQueryService:
         self._memory = memory
         self._validate = validate_scope
 
-    def search(self, scope: Scope, query: str, limit: int = 5) -> list[SearchResult]:
-        return self._memory.search(self._validate(scope), query, limit)
+    def search(
+        self,
+        scope: Scope,
+        query: str,
+        limit: int = 5,
+        *,
+        filter: dict[str, Any] | None = None,
+        threshold: float | None = None,
+        include_forgotten: bool = False,
+    ) -> list[SearchResult]:
+        return self._memory.search(
+            self._validate(scope), query, limit, filter=filter, threshold=threshold, include_forgotten=include_forgotten
+        )
 
     def history(self, scope: Scope, fact_id: UUID) -> list[FactVersion]:
         versions = self._memory.get_history(self._validate(scope), fact_id)

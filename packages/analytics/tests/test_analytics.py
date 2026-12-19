@@ -33,7 +33,16 @@ def test_full_usage_known_calculation() -> None:
     f = load("healthy")
     a = run_analytics(f.run, f.events, priced)
     agents = {m.agent_name: m for m in a.per_agent}
-    assert list(agents) == ["planner", "research", "analysis", "validator"]
+    assert list(agents) == [
+        "planner",
+        "plan_gate",
+        "research",
+        "research_gate",
+        "analysis",
+        "analysis_gate",
+        "validator",
+    ]
+    assert (agents["research"].executions, agents["research"].attempts) == (6, 1)  # lookup + 4 workers + join
     assert (agents["planner"].llm_calls, agents["planner"].input_tokens, agents["planner"].output_tokens) == (
         1,
         420,
@@ -129,3 +138,17 @@ def test_durations_unknown_without_timestamps() -> None:
     events[-1] = events[-1].model_copy(update={"ended_at": None})
     a = run_analytics(_run(), events, priced)
     assert a.per_agent[0].duration_ms is None and a.duration_ms is None
+
+
+def test_parallel_workers_count_once_in_busy_time() -> None:
+    from analytics import _busy_ms
+
+    t0 = datetime(2026, 1, 1, tzinfo=UTC)
+    ms = timedelta(milliseconds=1)
+    assert _busy_ms([(t0, t0 + 100 * ms), (t0 + 50 * ms, t0 + 120 * ms), (t0 + 200 * ms, t0 + 210 * ms)]) == 130
+
+
+def test_retried_step_reports_its_attempts() -> None:
+    f = load("wrong_output")
+    agents = {m.agent_name: m for m in run_analytics(f.run, f.events, lambda _: None).per_agent}
+    assert (agents["analysis"].executions, agents["analysis"].attempts, agents["analysis"].llm_calls) == (2, 2, 2)

@@ -67,6 +67,8 @@ def summarize(scores: list[RunScore], thresholds: Thresholds | None = None) -> E
         latency_p95_ms=_percentile([s.duration_ms for s in scores if s.duration_ms is not None], 0.95),
         mean_tokens_per_run=_mean([float(v) for v in token_values]),
         total_retries=sum(s.retries for s in scores),
+        first_pass_rate=_mean([1.0 if s.first_pass else 0.0 for s in healthy if s.first_pass is not None]),
+        mean_step_attempts=_mean([float(a) for s in healthy for a in s.step_attempts.values()]),
         passed=not failures,
         failures=failures,
     )

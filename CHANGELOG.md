@@ -2,6 +2,35 @@
 
 All notable changes. Format: [Keep a Changelog](https://keepachangelog.com); versions: SemVer.
 
+## [0.3.0] - 2026-12-19
+
+### Added
+- Validated LangGraph workflow (ADR 0004):
+  - a deterministic gate after Planner, Research and Analysis, with conditional edges;
+  - one retry per step with the gate's problems as feedback (`AGENT_MAX_ATTEMPTS`);
+  - a halt with `validation.halted_at` when attempts run out.
+- Parallel research with `Send`: one worker per scooter (`AGENT_MAX_CONCURRENCY`). Tracing is safe in parallel: frame and span stacks are context variables, and provenance and merge rules use reducers.
+- Steps and attempts are recorded on every event:
+  - root cause skips superseded attempts and adds retry evidence;
+  - scoring adds `step_attempts`, `gate_rejections`, `first_pass` and `memory_drift`;
+  - the benchmark adds `first_pass_rate` and `mean_step_attempts`;
+  - analytics merges node executions per agent (busy time).
+- SQLite checkpointer (`$MEMORY_LEAK_HOME/checkpoints.db`):
+  - human approval before the Validator: `require_approval`, `POST /api/runs/{id}/approve`, `memoryleak approve [--reject --note]`;
+  - resume a crashed run from its last checkpoint: `POST /api/runs/{id}/resume`, `memoryleak resume`.
+- Memory features modelled on Supermemory's docs and built locally:
+  - Supermemory-style metadata filters;
+  - a similarity `threshold` and `similarity` on results;
+  - time-based forgetting (`expires_at`, `include_forgotten`);
+  - an `updates` relation on new versions.
+- New: sandbox-vs-baseline drift detection (`diverges_from_baseline`, a `memory_drift` warning).
+- Migration `0002` (approval columns); `docs/design/agents-lld.md` now shows LangGraph's own drawing of the compiled graph.
+
+### Changed
+- A model reply that breaks the schema is retried by its step's gate instead of failing the run.
+- Analysis searches only the facts saved in the same run (metadata filter).
+- The `corrupt_state` and `wrong_output` faults now halt at the research or analysis gate, before a later step would crash or the Validator would run.
+
 ## [0.2.0] - 2026-12-19
 
 ### Added

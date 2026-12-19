@@ -3,7 +3,7 @@
 | Package | What it does | Tests |
 | --- | --- | --- |
 | `failure_injection` | `FaultPlan` + one registered `FaultHandler` per `FaultKind` (all five) | `packages/failure_injection/tests` |
-| `agent_runtime` | Four LangGraph agents (Planner → Research → Analysis → Validator), fictional dataset, `search_products` tool, OpenAI-compatible `ChatModel`, prompts, `run_workflow` | `packages/agent_runtime/tests`, `tests/agents`, `tests/integration` |
+| `agent_runtime` | Validated LangGraph workflow (Planner → Research ×N in parallel → Analysis → Validator, a gate with one retry after each step, optional human approval, SQLite checkpointer and resume; ADR 0004), fictional dataset, `search_products` tool, OpenAI-compatible `ChatModel`, prompts, `run_workflow` | `packages/agent_runtime/tests`, `tests/agents`, `tests/integration` |
 | `memory` | Scoped, versioned facts; SQLite (sqlite-vec + FTS5) and in-memory repositories; RRF hybrid search; activity rows | `packages/memory/tests` (5 files, SQLite + in-memory) |
 | `causal_analysis` | `analyze_run`, `build_graph` (pure) | `packages/causal_analysis/tests` |
 | `replay` | `build_replay` (pure, read-only) | `packages/replay/tests` |

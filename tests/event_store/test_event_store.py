@@ -59,7 +59,7 @@ def ev(run_id: UUID, **kw: Any) -> Event:
 
 
 def test_migrations_from_empty_create_every_table(engine: Any) -> None:
-    assert current_revision(engine) == head_revision() == "0001"
+    assert current_revision(engine) == head_revision() == "0002"
     with engine.connect() as c:
         names = {r[0] for r in c.execute(text("SELECT name FROM sqlite_master WHERE type='table'"))}
         mode = c.exec_driver_sql("PRAGMA journal_mode").scalar()
@@ -210,3 +210,30 @@ def test_unique_sequences_under_two_concurrent_writer_processes(tmp_path: Path) 
         assert p.exitcode == 0
     seqs = [e.sequence for e in SqlEventRepository(eng).list(rid)]
     assert seqs == list(range(1, 121))
+
+
+def test_upgrade_from_0001_keeps_existing_runs(tmp_path: Any) -> None:
+    from alembic import command
+
+    from event_store import build_engine
+    from event_store.engine import write_transaction
+    from event_store.migrate import _config
+
+    engine = build_engine(str(tmp_path / "old.db"))
+    cfg = _config(16)
+    with write_transaction(engine) as conn:
+        cfg.attributes["connection"] = conn
+        command.upgrade(cfg, "0001")
+    with write_transaction(engine) as c:
+        c.execute(
+            text(
+                "INSERT INTO runs (id, project_id, task, status, is_sandbox, faults, started_at) "
+                "VALUES ('00000000-0000-0000-0000-000000000001', 'demo', 'old task', 'succeeded', 0, '[]', "
+                "'2026-12-01T00:00:00+00:00')"
+            )
+        )
+    migrate(engine, 16)
+    assert current_revision(engine) == "0002"
+    run = SqlRunRepository(engine).get(UUID("00000000-0000-0000-0000-000000000001"))
+    assert run is not None and run.task == "old task" and not run.require_approval and not run.awaiting_approval
+    engine.dispose()

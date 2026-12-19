@@ -38,9 +38,12 @@ from the environment / `.env` of the directory the tool starts it in (e.g. `MEMO
 | `explain_failure(run_id)` | root cause (confirmed/suspected), impact path, evidence — the same report as the dashboard |
 | `get_event(event_id)` | one event and its payloads |
 | `get_replay(run_id, from_step, to_step)` | recorded replay, at most 50 steps per call, no LLM calls |
-| `search_memory(query, project_id, user_id)` | hybrid search in one memory scope (read-only) |
+| `search_memory(query, project_id, user_id, min_similarity?)` | hybrid search in one memory scope, with similarity per result (read-only) |
 | `score_run(run_id)` | scorecard: accuracy, grounding, coverage, decision, trace integrity, fault detection, root-cause correctness, 0–100 score |
 | `run_demo(task?, faults?)` | starts the demo run in the background; a sandbox run when faults are given |
+
+Approving or rejecting a paused run is deliberately not an MCP tool: that decision belongs to a
+person (dashboard API or `memoryleak approve`).
 
 `run_id` accepts a UUID, `latest` or `latest_failed`. Every tool returns compact text plus
 structured JSON, truncated to `MAX_PAYLOAD_CHARS` (whole items are dropped, with `truncated` and
