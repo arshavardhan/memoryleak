@@ -1,11 +1,9 @@
 from __future__ import annotations
 
-from shared.errors import ProviderError, ValidationError
+from shared.errors import EmbeddingError, ValidationFailed
+
+__all__ = ["EmbeddingError", "MemoryValidationError"]
 
 
-class EmbeddingError(ProviderError):
-    """Embedding failed (after bounded retries) or returned the wrong shape. Nothing is stored."""
-
-
-class MemoryValidationError(ValidationError):
+class MemoryValidationError(ValidationFailed):
     """Invalid scope, fact key, content or query."""

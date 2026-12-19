@@ -1,8 +1,7 @@
-"""DEV-ONLY STAND-IN for the backend's `shared.models` (contract sections 7 and 8).
+"""Models from contract sections 7 and 8, exactly.
 
-Delete `stubs/backend/` when merging with the backend branch; the real package wins.
-Models marked "ASSUMED" are used by the contract but not defined in it; see
-docs/agents/integration-notes.md.
+`VersionMeta` and `MemoryActivity` are named by the contract's MemoryRepository port but not
+defined there; their fields follow the `memory_*` tables (see docs/adr/0002).
 """
 
 from __future__ import annotations

@@ -40,7 +40,7 @@ class OpenAIEmbeddingProvider:
             settings.EMBEDDING_MODEL,
             settings.EMBEDDING_DIMENSIONS,
             base_url=settings.LLM_BASE_URL,
-            api_key=settings.LLM_API_KEY,
+            api_key=settings.api_key,
         )
 
     @property

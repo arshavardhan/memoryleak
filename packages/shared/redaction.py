@@ -1,4 +1,4 @@
-"""DEV-ONLY STAND-IN for the backend's `shared.redact` (contract section 10)."""
+"""The one `redact()` used by every writer (contract section 10)."""
 
 from __future__ import annotations
 

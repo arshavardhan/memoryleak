@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from shared.errors import MemoryLeakError, ValidationError
+from shared.errors import MemoryLeakError, ValidationFailed
 
 
 class InjectedToolError(MemoryLeakError):
@@ -9,5 +9,5 @@ class InjectedToolError(MemoryLeakError):
     event_flags = ("injected",)
 
 
-class UnknownFaultError(ValidationError):
+class UnknownFaultError(ValidationFailed):
     """A FaultSpec names a kind with no registered handler, or has invalid params."""
