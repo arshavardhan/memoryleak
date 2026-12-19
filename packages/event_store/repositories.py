@@ -24,6 +24,7 @@ from shared.models import (
     RootCauseReport,
     Run,
     RunStatus,
+    Saving,
     Usage,
 )
 
@@ -293,3 +294,60 @@ class SqlPricingRepository:
                 ),
                 pricing.model_dump(),
             )
+
+
+class SqlSavingsRepository:
+    """ADR 0006: recorded savings (replay served instead of a re-run; resume instead of a repeat)."""
+
+    def __init__(self, engine: Engine) -> None:
+        self._engine = engine
+
+    def record(self, saving: Saving) -> None:
+        with write_transaction(self._engine) as c:
+            c.execute(
+                text(
+                    "INSERT INTO savings (id, project_id, run_id, kind, tokens, cost_usd, created_at) "
+                    "VALUES (:id, :p, :r, :k, :t, :c, :at)"
+                ),
+                {
+                    "id": str(saving.id),
+                    "p": saving.project_id,
+                    "r": str(saving.run_id),
+                    "k": saving.kind,
+                    "t": saving.tokens,
+                    "c": saving.cost_usd,
+                    "at": saving.created_at.isoformat(),
+                },
+            )
+
+    @staticmethod
+    def _row(m: Any) -> Saving:
+        return Saving(
+            id=UUID(m["id"]),
+            project_id=m["project_id"],
+            run_id=UUID(m["run_id"]),
+            kind=m["kind"],
+            tokens=int(m["tokens"]),
+            cost_usd=m["cost_usd"],
+            created_at=datetime.fromisoformat(m["created_at"]),
+        )
+
+    def last(self, run_id: UUID, kind: str) -> Saving | None:
+        with self._engine.connect() as c:
+            m = (
+                c.execute(
+                    text("SELECT * FROM savings WHERE run_id = :r AND kind = :k ORDER BY created_at DESC LIMIT 1"),
+                    {"r": str(run_id), "k": kind},
+                )
+                .mappings()
+                .first()
+            )
+        return self._row(m) if m is not None else None
+
+    def since(self, project_id: str, since: datetime) -> builtins.list[Saving]:
+        with self._engine.connect() as c:
+            rows = c.execute(
+                text("SELECT * FROM savings WHERE project_id = :p AND created_at >= :s ORDER BY created_at"),
+                {"p": project_id, "s": since.isoformat()},
+            ).mappings()
+            return [self._row(m) for m in rows]

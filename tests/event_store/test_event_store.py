@@ -59,7 +59,7 @@ def ev(run_id: UUID, **kw: Any) -> Event:
 
 
 def test_migrations_from_empty_create_every_table(engine: Any) -> None:
-    assert current_revision(engine) == head_revision() == "0003"
+    assert current_revision(engine) == head_revision() == "0004"
     with engine.connect() as c:
         names = {r[0] for r in c.execute(text("SELECT name FROM sqlite_master WHERE type='table'"))}
         mode = c.exec_driver_sql("PRAGMA journal_mode").scalar()
@@ -233,7 +233,7 @@ def test_upgrade_from_0001_keeps_existing_runs(tmp_path: Any) -> None:
             )
         )
     migrate(engine, 16)
-    assert current_revision(engine) == "0003"
+    assert current_revision(engine) == "0004"
     run = SqlRunRepository(engine).get(UUID("00000000-0000-0000-0000-000000000001"))
     assert run is not None and run.task == "old task" and not run.require_approval and not run.awaiting_approval
     engine.dispose()

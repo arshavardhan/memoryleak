@@ -40,7 +40,10 @@ from app_core import (
     read_token,
     token_matches,
 )
+from app_core.connect import ConnectInfo, connect_info
+from app_core.overview import Overview
 from app_core.setup import WEB_DIST
+from app_core.version import VERSION
 from shared.errors import (
     MemoryLeakError,
     NotFound,
@@ -51,10 +54,15 @@ from shared.errors import (
 )
 from shared.models import (
     Event,
+    EventDetail,
+    FactSummary,
     FactVersion,
+    FailureImpact,
+    MemoryActivity,
     ReplayTimeline,
     RunAnalytics,
     RunGraph,
+    RunLineage,
     RunStatus,
     Scope,
     SearchResult,
@@ -151,8 +159,62 @@ def create_app(container: Container, *, token: str | None = None, web_dist: Path
         )
 
     @app.get("/api/runs", response_model=list[RunSummary], responses=ERRORS, tags=["runs"])
-    async def list_runs(limit: int = Query(50, ge=1, le=200)) -> list[RunSummary]:
-        return await call(queries.list_runs, limit)
+    async def list_runs(
+        limit: int = Query(50, ge=1, le=200),
+        offset: int = Query(0, ge=0, le=10_000),
+        q: str | None = Query(None, max_length=200, description="task text or run id prefix"),
+        status: RunStatus | None = None,
+    ) -> list[RunSummary]:
+        return await call(lambda: queries.list_runs(limit, q=q, status=status, offset=offset))
+
+    # ------------------------------------------------- ADR 0006: dashboard reads
+
+    @app.get("/api/overview", response_model=Overview, responses=ERRORS, tags=["dashboard"])
+    async def overview(days: int = Query(7, description="7, 30 or 90")) -> Overview:
+        return await call(queries.overview, days)
+
+    @app.get("/api/connect", response_model=ConnectInfo, tags=["dashboard"])
+    async def connect() -> ConnectInfo:
+        return connect_info(container.settings, VERSION)
+
+    @app.get("/api/runs/{run_id}/impact", response_model=FailureImpact, responses=ERRORS, tags=["analysis"])
+    async def get_impact(run_id: UUID) -> FailureImpact:
+        return await call(queries.get_impact, run_id)
+
+    @app.get("/api/runs/{run_id}/lineage", response_model=RunLineage, responses=ERRORS, tags=["analysis"])
+    async def get_lineage(run_id: UUID) -> RunLineage:
+        return await call(queries.get_lineage, run_id)
+
+    @app.get("/api/runs/{run_id}/memory", response_model=list[MemoryActivity], responses=ERRORS, tags=["memory"])
+    async def run_memory(run_id: UUID) -> list[MemoryActivity]:
+        await call(queries.run_record, run_id)
+        return await call(container.memory_query_service.run_activity, run_id)
+
+    @app.get("/api/runs/{run_id}/export", responses=ERRORS, tags=["runs"])
+    async def export_run(run_id: UUID) -> JSONResponse:
+        bundle = await call(queries.export_run, run_id)
+        return JSONResponse(
+            bundle, headers={"Content-Disposition": f'attachment; filename="memoryleak-run-{run_id}.json"'}
+        )
+
+    @app.get("/api/events/{event_id}", response_model=Event, responses=ERRORS, tags=["runs"])
+    async def get_event(event_id: UUID) -> Event:
+        return await call(queries.get_event, event_id)
+
+    @app.get("/api/events/{event_id}/detail", response_model=EventDetail, responses=ERRORS, tags=["analysis"])
+    async def get_event_detail(event_id: UUID) -> EventDetail:
+        return await call(queries.get_event_detail, event_id)
+
+    @app.get("/api/memory/facts", response_model=list[FactSummary], responses=ERRORS, tags=["memory"])
+    async def list_facts(
+        project_id: str = Query(..., max_length=128),
+        user_id: str | None = Query(None, max_length=128),
+        q: str | None = Query(None, max_length=200, description="part of the fact key"),
+        limit: int = Query(100, ge=1, le=500),
+    ) -> list[FactSummary]:
+        return await call(
+            container.memory_query_service.list_facts, Scope(project_id=project_id, user_id=user_id), q, limit
+        )
 
     @app.get("/api/runs/{run_id}", response_model=RunDetail, responses=ERRORS, tags=["runs"])
     async def get_run(run_id: UUID) -> RunDetail:

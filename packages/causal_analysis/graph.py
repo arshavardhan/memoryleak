@@ -130,5 +130,13 @@ def build_graph(events: list[Event], deps: list[Dependency], report: RootCauseRe
             on_impact_path=(src, tgt) in path_pairs,
             derived=True,
         )
+    by_node = {n.id: n for n in nodes}
+    for edge_id, g in list(edges.items()):
+        source = by_node.get(g.source)
+        if g.kind != "consumed" or source is None:
+            continue
+        what = "memory" if source.kind in ("memory_save", "memory_search") else "output"
+        bad = " (poisoned)" if source.is_injected else " (failed)" if source.status is EventStatus.FAILED else ""
+        edges[edge_id] = g.model_copy(update={"label": f"consumed {what}{bad}"})
     seq = {n.id: n.sequence for n in nodes}
     return RunGraph(nodes=nodes, edges=sorted(edges.values(), key=lambda g: (seq[g.source], seq[g.target], g.kind)))

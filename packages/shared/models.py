@@ -173,6 +173,14 @@ class MemoryActivity(BaseModel):
 # -------------------------------------------------------------------- analysis
 
 
+class FactSummary(BaseModel):
+    """One fact in a memory scope, as the memory ledger lists it (ADR 0006)."""
+
+    fact: FactVersion  # the active version
+    versions: int
+    updated_at: datetime
+
+
 class RootCauseReport(BaseModel):
     run_id: UUID
     root_cause_event_id: UUID | None
@@ -181,6 +189,118 @@ class RootCauseReport(BaseModel):
     evidence: list[str]
     affected_event_ids: list[UUID]
     impact_path: list[UUID]
+
+
+# ---------------------------------------------------------------- ADR 0006: dashboard read models
+
+
+class Saving(BaseModel):
+    """Tokens (and cost, when priced) not spent because recorded work was reused."""
+
+    id: UUID
+    project_id: str
+    run_id: UUID
+    kind: Literal["replay", "resume"]
+    tokens: int
+    cost_usd: float | None
+    created_at: datetime
+
+
+class RootCauseSummary(BaseModel):
+    """A one-line title and a sentence a person can read, built from the RootCauseReport (no LLM)."""
+
+    title: str
+    description: str
+    confidence: Literal["confirmed", "suspected", "none"]
+    root_cause_event_id: UUID | None
+    root_agent: str | None
+    fault_kind: str | None  # when the root is an injected fault
+    affected_steps: int  # distinct steps (nodes) downstream of the root
+
+
+class ImpactStage(BaseModel):
+    stage: Literal["root_cause", "direct_impact", "downstream_impact"]
+    event_id: UUID
+    sequence: int | None
+    node: str | None
+    title: str
+    detail: str
+
+
+class FailureImpact(BaseModel):
+    run_id: UUID
+    summary: RootCauseSummary | None
+    stages: list[ImpactStage]
+    affected_event_ids: list[UUID]
+
+
+class EventRef(BaseModel):
+    event_id: UUID
+    sequence: int | None
+    event_type: EventType
+    label: str
+
+
+class MemoryInfo(BaseModel):
+    fact_key: str | None
+    fact_id: UUID | None
+    version_id: UUID | None
+    version: int | None
+    scope: dict[str, Any] | None
+    value: str | None
+    original_value: Any = None  # when a fault changed it
+    injected_value: Any = None
+    diverges_from_baseline: dict[str, Any] | None = None
+    results: list[dict[str, Any]] = []  # memory_search: what came back, in rank order
+
+
+class EventDetail(BaseModel):
+    event: Event
+    label: str
+    step_index: int  # 1-based position in the run
+    step_count: int
+    duration_ms: int | None
+    is_root_cause: bool
+    on_impact_path: bool
+    parent: EventRef | None
+    caused_by: list[EventRef]
+    consumed_by: list[EventRef]
+    children: list[EventRef]
+    memory: MemoryInfo | None
+
+
+class LineageVersion(BaseModel):
+    version_id: UUID | None
+    version: int | None
+    value: str | None
+    saved_by_event_id: UUID
+    agent: str | None
+    injected: bool
+    diverges_from_baseline: bool
+
+
+class LineageUse(BaseModel):
+    event_id: UUID
+    sequence: int | None
+    agent: str | None
+    query: str | None
+    rank: int | None
+
+
+class FactLineage(BaseModel):
+    fact_key: str
+    fact_id: UUID | None
+    versions: list[LineageVersion]
+    retrieved_by: list[LineageUse]
+    consumed_by: list[EventRef]  # agent completions that consumed a search returning this fact
+    claimed_value: str | None  # what the final report claimed for it, if it did
+    blocked_by_guardrail: bool
+    on_impact_path: bool
+
+
+class RunLineage(BaseModel):
+    run_id: UUID
+    facts: list[FactLineage]
 
 
 class Run(BaseModel):
@@ -222,6 +342,7 @@ class GraphEdge(BaseModel):
     kind: Literal["parent", "consumed"]
     on_impact_path: bool
     derived: bool = False  # ADR 0003: read off recorded search results, not a recorded dependency
+    label: str | None = None  # ADR 0006: e.g. "consumed memory (poisoned)"
 
 
 class RunGraph(BaseModel):

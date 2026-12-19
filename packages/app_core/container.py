@@ -31,6 +31,7 @@ from event_store import (
     SqlEventRepository,
     SqlPricingRepository,
     SqlRunRepository,
+    SqlSavingsRepository,
     create_engine_for,
     current_revision,
     migrate,
@@ -183,6 +184,17 @@ def build_container(
     def abandon(run: Run) -> None:
         _abandon_orphan(run, runs, events, recorder)
 
+    savings = SqlSavingsRepository(engine)
+    query_service = QueryService(
+        runs,
+        events,
+        pricing.get,
+        build_graph=build_graph,
+        build_replay=build_replay,
+        run_analytics=run_analytics,
+        default_project=settings.DEFAULT_PROJECT_ID,
+        savings=savings,
+    )
     run_service = RunService(
         runs,
         events,
@@ -193,20 +205,12 @@ def build_container(
         resume=resume,
         resume_check=check,
         abandon=abandon,
+        on_resume=lambda run_id: query_service.record_saving(run_id, "resume"),
     )
     if recover_orphans:
         recovered = run_service.recover_orphans()
         if recovered:
             log.warning("marked %d orphaned run(s) as failed (resumable): %s", len(recovered), recovered)
-    query_service = QueryService(
-        runs,
-        events,
-        pricing.get,
-        build_graph=build_graph,
-        build_replay=build_replay,
-        run_analytics=run_analytics,
-        default_project=settings.DEFAULT_PROJECT_ID,
-    )
 
     def check_scope(scope: Scope) -> Scope:
         return validate_scope(scope)

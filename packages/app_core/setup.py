@@ -201,6 +201,7 @@ def reset_demo(settings: Settings, project_id: str | None = None) -> dict[str, i
                 text("DELETE FROM events WHERE run_id IN (SELECT id FROM runs WHERE project_id = :p)"), sandbox
             ).rowcount
             run_ids = [r[0] for r in c.execute(text("SELECT id FROM runs WHERE project_id = :p"), sandbox).all()]
+            counts["savings"] = c.execute(text("DELETE FROM savings WHERE project_id = :p"), sandbox).rowcount
             counts["runs"] = c.execute(text("DELETE FROM runs WHERE project_id = :p"), sandbox).rowcount
     finally:
         engine.dispose()

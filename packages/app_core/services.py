@@ -8,27 +8,37 @@ from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from app_core.models import Explanation, RunCancelAccepted, RunDetail, RunResumed, RunSummary
+from app_core.overview import Overview, build_overview
+from causal_analysis import event_detail, failure_impact, fault_label, run_lineage, summarize_root_cause
 from causal_analysis.labels import describe
 from shared.errors import NotFound, ValidationFailed
 from shared.models import (
     Dependency,
     Event,
+    EventDetail,
+    EventStatus,
+    EventType,
+    FactSummary,
     FactVersion,
+    FailureImpact,
     FaultSpec,
+    MemoryActivity,
     Pricing,
     ReplayTimeline,
     RootCauseReport,
     Run,
     RunAnalytics,
     RunGraph,
+    RunLineage,
     RunStatus,
+    Saving,
     Scope,
     SearchResult,
 )
-from shared.ports import EventRepository, MemoryService, RunRepository
+from shared.ports import EventRepository, MemoryService, RunRepository, SavingsRepository
 
 log = logging.getLogger(__name__)
 
@@ -40,6 +50,7 @@ Analytics = Callable[[Run, list[Event], Callable[[str], Pricing | None]], RunAna
 MAX_TASK_CHARS = 2000
 MAX_FAULTS = 5
 MAX_NOTE_CHARS = 1000
+MAX_SCAN = 2000  # runs scanned when filtering a list or building the overview (local scale)
 
 
 class RunService:
@@ -59,6 +70,7 @@ class RunService:
         resume_check: Callable[[UUID], tuple[str, list[str]]] | None = None,
         abandon: Callable[[Run], None] | None = None,
         heartbeat_s: float = 15.0,
+        on_resume: Callable[[UUID], object] | None = None,
     ) -> None:
         self._runs = runs
         self._events = events
@@ -67,6 +79,7 @@ class RunService:
         self._resume = resume
         self._resume_check = resume_check
         self._abandon = abandon
+        self._on_resume = on_resume
         self._stop = threading.Event()
         self._heartbeat = threading.Thread(
             target=self._beat, args=(heartbeat_s,), name="memoryleak-heartbeat", daemon=True
@@ -166,6 +179,11 @@ class RunService:
         kind, pending = self._check(run_id)
         if kind != "crash":
             raise ValidationFailed("the run is waiting for approval: approve or reject it instead")
+        if self._on_resume is not None:
+            try:
+                self._on_resume(run_id)  # ADR 0006: the completed steps it will not repeat
+            except Exception:
+                log.exception("could not record the resume saving for run %s", run_id)
         self._submit(run_id, lambda: self._resume_now(run_id, None))
         return RunResumed(run_id=run_id, resumed_as="crash", next_steps=pending)
 
@@ -255,10 +273,14 @@ class QueryService:
         build_replay: BuildReplay,
         run_analytics: Analytics,
         default_project: str,
+        savings: SavingsRepository | None = None,
+        replay_saving_window_s: float = 600.0,
     ) -> None:
         self._runs = runs
         self._events = events
         self._pricing = pricing
+        self._savings = savings
+        self._replay_window = timedelta(seconds=replay_saving_window_s)
         self._build_graph = build_graph
         self._build_replay = build_replay
         self._run_analytics = run_analytics
@@ -276,6 +298,7 @@ class QueryService:
 
     def _summary(self, run: Run, events: list[Event]) -> RunSummary:
         a = self._run_analytics(run, events, self._pricing)
+        card = summarize_root_cause(run.root_cause, events) if run.root_cause else None
         total = a.input_tokens + a.output_tokens if a.input_tokens is not None and a.output_tokens is not None else None
         return RunSummary(
             run_id=run.run_id,
@@ -294,13 +317,37 @@ class QueryService:
             require_approval=run.require_approval,
             awaiting_approval=run.awaiting_approval,
             cancel_requested=run.cancel_requested,
+            fault_labels=[fault_label(f.kind.value) or f.kind.value for f in run.faults],
+            root_cause_confidence=run.root_cause.confidence if run.root_cause else None,
+            root_cause_title=card.title if card else None,
+            affected_steps=card.affected_steps if card else None,
         )
 
-    def list_runs(self, limit: int = 50, project_id: str | None = None) -> list[RunSummary]:
+    def list_runs(
+        self,
+        limit: int = 50,
+        project_id: str | None = None,
+        *,
+        q: str | None = None,
+        status: RunStatus | None = None,
+        offset: int = 0,
+    ) -> list[RunSummary]:
+        """Newest first. `q` matches the task (case-insensitive) or the start of the run id."""
         if not 1 <= limit <= 200:
             raise ValidationFailed("limit must be between 1 and 200")
-        runs = self._runs.list(project_id or self._default_project, limit)
-        return [self._summary(r, self._events.list(r.run_id)) for r in runs]
+        if not 0 <= offset <= 10_000:
+            raise ValidationFailed("offset must be between 0 and 10000")
+        if q is not None and len(q) > 200:
+            raise ValidationFailed("q exceeds 200 characters")
+        needle = (q or "").strip().lower()
+        filtered = needle or status is not None
+        runs = self._runs.list(project_id or self._default_project, MAX_SCAN if filtered else offset + limit)
+        if status is not None:
+            runs = [r for r in runs if r.status is status]
+        if needle:
+            runs = [r for r in runs if needle in r.task.lower() or str(r.run_id).startswith(needle)]
+        page = runs[offset : offset + limit]
+        return [self._summary(r, self._events.list(r.run_id)) for r in page]
 
     def get_run(self, run_id: UUID) -> RunDetail:
         run = self._run(run_id)
@@ -330,6 +377,7 @@ class QueryService:
     def get_replay(self, run_id: UUID, from_step: int | None = None, to_step: int | None = None) -> ReplayTimeline:
         run = self._run(run_id)
         timeline = self._build_replay(run, self._events.list(run_id))
+        self.record_saving(run_id, "replay")
         if from_step is None and to_step is None:
             return timeline
         lo = max(from_step or 0, 0)
@@ -337,6 +385,96 @@ class QueryService:
         if hi < lo:
             raise ValidationFailed("to_step must be >= from_step")
         return timeline.model_copy(update={"steps": [s for s in timeline.steps if lo <= s.index <= hi]})
+
+    # ------------------------------------------------- ADR 0006: dashboard reads
+
+    def record_saving(self, run_id: UUID, kind: str) -> Saving | None:
+        """Record tokens not spent because recorded work was reused.
+
+        replay: a recorded replay was served instead of re-running the run: the run's model tokens.
+          Counted at most once per run per `replay_saving_window_s`, so a page that re-fetches the
+          replay does not inflate it. Only for finished runs that used tokens.
+        resume: a crashed run resumed from its checkpoint: the tokens of the model calls that
+          already succeeded, which the resume does not repeat.
+        Cost is the run's priced cost in the same proportion, or None when it is not priced.
+        """
+        if self._savings is None:
+            return None
+        run = self._run(run_id)
+        events = self._events.list(run_id)
+        a = self._run_analytics(run, events, self._pricing)
+        total = (a.input_tokens or 0) + (a.output_tokens or 0) if a.input_tokens is not None else None
+        now = datetime.now(UTC)
+        if kind == "replay":
+            if run.status is RunStatus.RUNNING or not total:
+                return None
+            last = self._savings.last(run_id, "replay")
+            if last is not None and now - last.created_at < self._replay_window:
+                return None
+            tokens = total
+        else:
+            tokens = sum(
+                (e.usage.total_tokens or 0)
+                for e in events
+                if e.event_type is EventType.LLM_CALL and e.status is EventStatus.SUCCEEDED and e.usage is not None
+            )
+            if not tokens:
+                return None
+        cost = None
+        if a.estimated_cost_usd is not None and total:
+            cost = round(a.estimated_cost_usd * tokens / total, 8)
+        saving = Saving(
+            id=uuid4(),
+            project_id=run.project_id,
+            run_id=run_id,
+            kind="replay" if kind == "replay" else "resume",
+            tokens=tokens,
+            cost_usd=cost,
+            created_at=now,
+        )
+        self._savings.record(saving)
+        return saving
+
+    def get_event_detail(self, event_id: UUID) -> EventDetail:
+        event = self.get_event(event_id)
+        run = self._run(event.run_id)
+        detail = event_detail(event_id, self._events.list(run.run_id), self._events.dependencies(run.run_id),
+                              run.root_cause)  # fmt: skip
+        if detail is None:  # pragma: no cover - the event was just loaded
+            raise NotFound(f"event {event_id} not found")
+        return detail
+
+    def get_impact(self, run_id: UUID) -> FailureImpact:
+        run = self._run(run_id)
+        return failure_impact(run_id, run.root_cause, self._events.list(run_id))
+
+    def get_lineage(self, run_id: UUID) -> RunLineage:
+        run = self._run(run_id)
+        return run_lineage(run_id, self._events.list(run_id), run.root_cause)
+
+    def export_run(self, run_id: UUID) -> dict[str, Any]:
+        """Everything recorded about one run, in one JSON document (payloads are already redacted)."""
+        run = self._run(run_id)
+        events = self._events.list(run_id)
+        deps = self._events.dependencies(run_id)
+        return {
+            "format": "memoryleak.run/v1",
+            "exported_at": datetime.now(UTC).isoformat(),
+            "run": self.get_run(run_id).model_dump(mode="json"),
+            "explanation": self.explain_failure(run_id).model_dump(mode="json"),
+            "impact": failure_impact(run_id, run.root_cause, events).model_dump(mode="json"),
+            "analytics": self._run_analytics(run, events, self._pricing).model_dump(mode="json"),
+            "graph": self._build_graph(events, deps, run.root_cause).model_dump(mode="json"),
+            "events": [e.model_dump(mode="json") for e in events],
+            "dependencies": [d.model_dump(mode="json") for d in deps],
+        }
+
+    def overview(self, days: int = 7, project_id: str | None = None) -> Overview:
+        project = project_id or self._default_project
+        cutoff = datetime.now(UTC) - timedelta(days=days)
+        runs = [r for r in self._runs.list(project, MAX_SCAN) if r.started_at >= cutoff]
+        summaries = [self._summary(r, self._events.list(r.run_id)) for r in runs]
+        return build_overview(summaries, self._savings, project, days)
 
     def get_analytics(self, run_id: UUID) -> RunAnalytics:
         run = self._run(run_id)
@@ -380,6 +518,7 @@ class QueryService:
             )
         root = events.get(report.root_cause_event_id) if report.root_cause_event_id else None
         path = [describe(events[i]) for i in report.impact_path if i in events]
+        card = summarize_root_cause(report, list(events.values()))
         if report.confidence == "none":
             text = f"Run {short} {run.status.value}. {report.reason}"
         else:
@@ -403,6 +542,9 @@ class QueryService:
             impact_path=path,
             affected_count=len(report.affected_event_ids),
             text=text,
+            title=card.title if card else None,
+            description=card.description if card else None,
+            affected_steps=card.affected_steps if card else 0,
         )
 
 
@@ -432,3 +574,11 @@ class MemoryQueryService:
         if not versions:
             raise NotFound(f"fact {fact_id} not found in scope {scope.project_id}:{scope.user_id or ''}")
         return versions
+
+    def list_facts(self, scope: Scope, key_contains: str | None = None, limit: int = 100) -> list[FactSummary]:
+        """The memory ledger page: active facts in a scope, newest change first."""
+        return self._memory.list_facts(self._validate(scope), key_contains, limit)
+
+    def run_activity(self, run_id: UUID) -> list[MemoryActivity]:
+        """The run page's Memory tab: every save and search the run made."""
+        return self._memory.run_activity(run_id)

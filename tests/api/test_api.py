@@ -122,6 +122,10 @@ def test_every_route(client: TestClient, container: Container) -> None:
         "require_approval",
         "awaiting_approval",
         "cancel_requested",
+        "fault_labels",
+        "root_cause_confidence",
+        "root_cause_title",
+        "affected_steps",
     }
     detail = client.get(f"/api/runs/{run_id}", headers=AUTH).json()
     assert detail["status"] == "failed" and detail["root_cause"]["confidence"] == "confirmed"
@@ -340,3 +344,101 @@ def test_cancel_route(client: TestClient, container: Container) -> None:
     assert detail["status"] == "failed" and detail["cancel_requested"] is True
     assert_error(client.post(f"/api/runs/{run_id}/cancel", headers=AUTH), 422, "validation_failed")
     assert_error(client.post(f"/api/runs/{uuid4()}/cancel", headers=AUTH), 404, "not_found")
+
+
+# ----------------------------------------------------------- ADR 0006 dashboard reads
+
+
+def test_overview_and_savings_from_replay(client: TestClient, container: Container) -> None:
+    healthy = start(client, container)
+    poisoned = start(client, container, faults=[{"kind": "memory_poison", "target_agent": "research"}])
+    o = client.get("/api/overview?days=7", headers=AUTH).json()
+    assert o["window_days"] == 7 and len(o["daily"]) == 7
+    assert o["totals"]["total_runs"] >= 2 and o["totals"]["failed_runs"] >= 1
+    assert o["totals"]["expected_tokens"] > 0 and o["totals"]["tokens_saved"] == 0
+    assert o["latest_failure"]["run_id"] == poisoned
+    assert o["latest_failure"]["root_cause_title"] == "Poisoned memory fact"
+    assert o["latest_failure"]["affected_steps"] == 3
+    assert o["totals"]["expected_cost_usd"] is None  # no pricing configured: unknown, not zero
+
+    tokens = client.get(f"/api/runs/{healthy}", headers=AUTH).json()["total_tokens"]
+    assert client.get(f"/api/runs/{healthy}/replay", headers=AUTH).status_code == 200
+    assert client.get(f"/api/runs/{healthy}/replay", headers=AUTH).status_code == 200  # same window: not counted twice
+    after = client.get("/api/overview?days=7", headers=AUTH).json()
+    assert after["totals"]["tokens_saved"] == tokens and after["insights"]["replay_tokens_saved"] == tokens
+    assert_error(client.get("/api/overview?days=14", headers=AUTH), 422, "validation_failed")
+
+
+def test_runs_list_search_and_status_filter(client: TestClient, container: Container) -> None:
+    ok = start(client, container)
+    bad = start(client, container, faults=[{"kind": "memory_poison", "target_agent": "research"}])
+    failed = client.get("/api/runs?status=failed", headers=AUTH).json()
+    assert [r["run_id"] for r in failed] == [bad]
+    row = failed[0]
+    assert row["fault_labels"] == ["Poisoned memory fact"] and row["root_cause_confidence"] == "confirmed"
+    assert row["root_cause_title"] == "Poisoned memory fact" and row["affected_steps"] == 3
+    assert [r["run_id"] for r in client.get(f"/api/runs?q={ok[:8]}", headers=AUTH).json()] == [ok]
+    assert len(client.get("/api/runs?q=scooter", headers=AUTH).json()) == 2
+    assert client.get("/api/runs?q=no-such-task", headers=AUTH).json() == []
+    assert len(client.get("/api/runs?limit=1&offset=1", headers=AUTH).json()) == 1
+    assert client.get("/api/runs?status=bogus", headers=AUTH).status_code == 422
+
+
+def test_run_page_reads(client: TestClient, container: Container) -> None:
+    run_id = start(client, container, faults=[{"kind": "memory_poison", "target_agent": "research"}])
+    explain = client.get(f"/api/runs/{run_id}/explain", headers=AUTH).json()
+    assert explain["title"] == "Poisoned memory fact" and explain["affected_steps"] == 3
+    assert explain["description"].startswith("An incorrect memory value was injected during Research")
+
+    impact = client.get(f"/api/runs/{run_id}/impact", headers=AUTH).json()
+    assert [s["stage"] for s in impact["stages"]] == ["root_cause", "direct_impact", "downstream_impact"]
+    root_id = impact["stages"][0]["event_id"]
+
+    detail = client.get(f"/api/events/{root_id}/detail", headers=AUTH).json()
+    assert detail["is_root_cause"] and detail["memory"]["fact_key"] == "scooter:volta-x1:range_km"
+    assert detail["memory"]["original_value"] == "Volta X1 range_km: 115"
+    assert detail["consumed_by"] and detail["parent"]["event_type"] == "agent_started"
+    fact_id = detail["memory"]["fact_id"]
+    scope = detail["memory"]["scope"]
+    ledger = client.get(
+        f"/api/memory/facts/{fact_id}/history?project_id={scope['project_id']}&user_id={scope['user_id']}",
+        headers=AUTH,
+    )
+    assert ledger.status_code == 200 and ledger.json()[0]["content"] == "Volta X1 range_km: 40"
+    assert client.get(f"/api/events/{root_id}", headers=AUTH).json()["event_id"] == root_id
+
+    lineage = client.get(f"/api/runs/{run_id}/lineage", headers=AUTH).json()
+    poisoned = next(f for f in lineage["facts"] if f["fact_key"] == "scooter:volta-x1:range_km")
+    assert poisoned["versions"][0]["injected"] and poisoned["claimed_value"] == "40"
+
+    memory = client.get(f"/api/runs/{run_id}/memory", headers=AUTH).json()
+    assert [a["activity_type"] for a in memory].count("save") == 20 and "search" in {a["activity_type"] for a in memory}
+
+    graph = client.get(f"/api/runs/{run_id}/graph", headers=AUTH).json()
+    assert "consumed memory (poisoned)" in {e.get("label") for e in graph["edges"]}
+
+    export = client.get(f"/api/runs/{run_id}/export", headers=AUTH)
+    assert export.status_code == 200 and "attachment" in export.headers["content-disposition"]
+    bundle = export.json()
+    assert bundle["format"] == "memoryleak.run/v1" and bundle["run"]["run_id"] == run_id
+    assert len(bundle["events"]) == bundle["run"]["event_count"] and bundle["impact"]["summary"]["title"]
+
+    for path in ("impact", "lineage", "memory", "export"):
+        assert_error(client.get(f"/api/runs/{uuid4()}/{path}", headers=AUTH), 404, "not_found")
+    assert_error(client.get(f"/api/events/{uuid4()}/detail", headers=AUTH), 404, "not_found")
+
+
+def test_memory_ledger_and_connect(client: TestClient, container: Container) -> None:
+    start(client, container)
+    facts = client.get("/api/memory/facts?project_id=demo&user_id=baseline&q=volta", headers=AUTH).json()
+    assert len(facts) == 5 and all("volta" in f["fact"]["fact_key"] for f in facts)
+    assert facts[0]["versions"] >= 1 and facts[0]["fact"]["is_active"]
+    assert client.get("/api/memory/facts?project_id=demo&limit=0", headers=AUTH).status_code == 422
+
+    info = client.get("/api/connect", headers=AUTH).json()
+    assert info["api_base_url"].endswith("/api") and info["mcp_command"][-1] == "mcp"
+    assert {c["client"] for c in info["mcp_clients"]} == {"Claude Desktop", "Claude Code", "Cursor"}
+    assert "get_replay" in info["mcp_tools"]
+    token = AUTH["Authorization"].split()[-1]
+    assert token not in client.get("/api/connect", headers=AUTH).text  # the token itself is never served
+    assert client.get("/api/connect").status_code == 401

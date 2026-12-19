@@ -2,6 +2,20 @@
 
 All notable changes. Format: [Keep a Changelog](https://keepachangelog.com); versions: SemVer.
 
+## [0.5.0] - 2026-12-19
+
+### Added
+- Backend for the dashboard screens (ADR 0006):
+  - `GET /api/overview?days=7|30|90`: key metrics, daily usage, insights, latest failure;
+  - run list search, status filter and paging (`q`, `status`, `offset`), with fault labels and root cause title, confidence and affected steps on every row;
+  - `GET /api/runs/{id}/impact`: root cause card, then direct and downstream impact;
+  - `GET /api/runs/{id}/lineage`, `/memory`, `/export` (JSON download);
+  - `GET /api/events/{id}` and `/detail` (event inspector);
+  - `GET /api/memory/facts` (memory ledger);
+  - `GET /api/connect` (MCP, API and SDK setup; never the token).
+- Recorded savings (migration `0004`): tokens and cost avoided by serving a recorded replay, or by resuming a crashed run instead of repeating its completed steps. Cost stays `null` when unpriced.
+- `explain` returns `title`, `description` and `affected_steps`. Graph edges carry labels such as `consumed memory (poisoned)`.
+
 ## [0.4.0] - 2026-12-19
 
 ### Added

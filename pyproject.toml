@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "memory-leak"
-version = "0.4.0"
+version = "0.5.0"
 description = "MEMORY LEAK: the black box for AI agents. Record, explain and replay multi-agent LangGraph runs, locally."
 readme = "README.md"
 requires-python = ">=3.11"

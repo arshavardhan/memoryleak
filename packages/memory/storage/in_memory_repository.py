@@ -13,7 +13,7 @@ from uuid import UUID, uuid4
 
 from memory.ranking import tokenize
 from memory.scope import scope_key
-from shared.models import FactVersion, MemoryActivity, Scope, VersionMeta
+from shared.models import FactSummary, FactVersion, MemoryActivity, Scope, VersionMeta
 
 
 @dataclass
@@ -39,7 +39,7 @@ class InMemoryMemoryRepository:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._facts: dict[str, dict[str, _Fact]] = {}
-        self.activities: list[MemoryActivity] = []
+        self._activities: list[MemoryActivity] = []
 
     def _scope(self, scope: Scope) -> dict[str, _Fact]:
         return self._facts.setdefault(scope_key(scope), {})
@@ -73,7 +73,7 @@ class InMemoryMemoryRepository:
             fact.versions.append(version)
             fact.embeddings[version.version_id] = list(embedding)
             fact.active_version_id = version.version_id
-            self.activities.append(
+            self._activities.append(
                 MemoryActivity(
                     id=uuid4(),
                     project_id=scope.project_id,
@@ -136,6 +136,25 @@ class InMemoryMemoryRepository:
                     out[vid] = round(_cosine(embedding, vector), 6)
         return out
 
+    def list_facts(self, scope: Scope, key_contains: str | None, limit: int) -> list[FactSummary]:
+        with self._lock:
+            out = []
+            for fact in self._scope(scope).values():
+                if key_contains and key_contains.lower() not in fact.fact_key.lower():
+                    continue
+                active = next(v for v in fact.versions if v.version_id == fact.active_version_id)
+                out.append(
+                    FactSummary(
+                        fact=self._view(fact, active), versions=len(fact.versions), updated_at=active.created_at
+                    )
+                )
+        out.sort(key=lambda f: (-f.updated_at.timestamp(), f.fact.fact_key))
+        return out[:limit]
+
+    def activities(self, run_id: UUID) -> list[MemoryActivity]:
+        with self._lock:
+            return [a for a in self._activities if a.run_id == run_id]
+
     def log_activity(self, activity: MemoryActivity) -> None:
         with self._lock:
-            self.activities.append(activity)
+            self._activities.append(activity)

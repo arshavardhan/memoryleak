@@ -136,7 +136,7 @@ def test_initialize_token_and_doctor(tmp_path: Path) -> None:
 
     s = Settings(MEMORY_LEAK_HOME=tmp_path / "h", EMBEDDING_DIMENSIONS=16, _env_file=None)  # type: ignore[call-arg]
     report = initialize(s)
-    assert report.token_created and report.schema_revision == "0003" and report.pricing_seeded == 0
+    assert report.token_created and report.schema_revision == "0004" and report.pricing_seeded == 0
     token = read_token(s)
     assert token and len(token) >= 43
     if os.name != "nt":  # Windows has no Unix permission bits

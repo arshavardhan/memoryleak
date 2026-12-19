@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from agent_runtime.fakes import PLAN, faithful_analysis
+from agent_runtime.fakes import DEMO_USAGE, PLAN, faithful_analysis
 from agent_runtime.llm import FakeChatModel
 from app_core import build_container
 from memory import FakeEmbeddingProvider
@@ -98,7 +98,7 @@ def test_a_crashed_run_resumes_in_a_new_process(tmp_path: Path) -> None:
 
     def container() -> Any:
         cfg = Settings(MEMORY_LEAK_HOME=home, EMBEDDING_DIMENSIONS=16, _env_file=None)  # type: ignore[call-arg]
-        chat = FakeChatModel({"Plan": PLAN, "Recommendation": flaky})
+        chat = FakeChatModel({"Plan": PLAN, "Recommendation": flaky}, usage=DEMO_USAGE)
         return build_container(cfg, chat=chat, embedder=FakeEmbeddingProvider(16))
 
     first = container()
@@ -120,6 +120,8 @@ def test_a_crashed_run_resumes_in_a_new_process(tmp_path: Path) -> None:
         events = second.query_service.list_events(run_id)
         saves = [e for e in events if e.event_type is EventType.MEMORY_SAVE]
         assert len(saves) == 20  # research was not repeated
+        insights = second.query_service.overview(7).insights
+        assert insights.resume_tokens_saved == 500  # the planner call that the resume did not repeat
     finally:
         second.close()
 

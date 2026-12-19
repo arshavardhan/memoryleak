@@ -5699,7 +5699,8 @@
           "target": "547a85e0-88d0-5ae4-909b-257247f79108",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed output"
         },
         {
           "id": "consumed:d3c7742c-4512-5cd4-82cd-a6d3af5205c6->b0bb433d-236b-516b-af5f-46184761d84a",
@@ -5707,7 +5708,8 @@
           "target": "b0bb433d-236b-516b-af5f-46184761d84a",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed output"
         },
         {
           "id": "parent:547a85e0-88d0-5ae4-909b-257247f79108->f92b3e06-f2dc-57ac-a035-9d23dd141c34",
@@ -5715,7 +5717,8 @@
           "target": "f92b3e06-f2dc-57ac-a035-9d23dd141c34",
           "kind": "parent",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": null
         },
         {
           "id": "parent:b0bb433d-236b-516b-af5f-46184761d84a->3092b778-7757-584d-910c-40d449a76fea",
@@ -5723,7 +5726,8 @@
           "target": "3092b778-7757-584d-910c-40d449a76fea",
           "kind": "parent",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": null
         },
         {
           "id": "consumed:b0bb433d-236b-516b-af5f-46184761d84a->36571f7c-5107-5124-8bae-ec4dc0b6f51b",
@@ -5731,7 +5735,8 @@
           "target": "36571f7c-5107-5124-8bae-ec4dc0b6f51b",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed output"
         },
         {
           "id": "consumed:b0bb433d-236b-516b-af5f-46184761d84a->a1c31265-e00e-5df6-b4fb-c68d44e48533",
@@ -5739,7 +5744,8 @@
           "target": "a1c31265-e00e-5df6-b4fb-c68d44e48533",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed output"
         },
         {
           "id": "consumed:b0bb433d-236b-516b-af5f-46184761d84a->e74a5cda-578a-57da-96ff-6ff0bddc77c7",
@@ -5747,7 +5753,8 @@
           "target": "e74a5cda-578a-57da-96ff-6ff0bddc77c7",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed output"
         },
         {
           "id": "consumed:b0bb433d-236b-516b-af5f-46184761d84a->a3a71b28-5da4-595a-92b4-072f18c7b5fa",
@@ -5755,7 +5762,8 @@
           "target": "a3a71b28-5da4-595a-92b4-072f18c7b5fa",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed output"
         },
         {
           "id": "consumed:b0bb433d-236b-516b-af5f-46184761d84a->08471e95-2e0f-52c5-94a5-daed9974758b",
@@ -5763,7 +5771,8 @@
           "target": "08471e95-2e0f-52c5-94a5-daed9974758b",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed output"
         },
         {
           "id": "parent:36571f7c-5107-5124-8bae-ec4dc0b6f51b->c6179699-5530-5139-9efc-23e850a4ab70",
@@ -5771,7 +5780,8 @@
           "target": "c6179699-5530-5139-9efc-23e850a4ab70",
           "kind": "parent",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": null
         },
         {
           "id": "parent:36571f7c-5107-5124-8bae-ec4dc0b6f51b->98bdff04-c8ce-5ccd-b972-aa64caf623ef",
@@ -5779,7 +5789,8 @@
           "target": "98bdff04-c8ce-5ccd-b972-aa64caf623ef",
           "kind": "parent",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": null
         },
         {
           "id": "parent:36571f7c-5107-5124-8bae-ec4dc0b6f51b->9eb92e04-5783-52ee-b16a-85b2b58d3f64",
@@ -5787,7 +5798,8 @@
           "target": "9eb92e04-5783-52ee-b16a-85b2b58d3f64",
           "kind": "parent",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": null
         },
         {
           "id": "parent:36571f7c-5107-5124-8bae-ec4dc0b6f51b->cdb24add-d6e3-5231-8b60-704ddb90fcc5",
@@ -5795,7 +5807,8 @@
           "target": "cdb24add-d6e3-5231-8b60-704ddb90fcc5",
           "kind": "parent",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": null
         },
         {
           "id": "parent:36571f7c-5107-5124-8bae-ec4dc0b6f51b->0df57c2e-153d-5732-ab53-840c593b4def",
@@ -5803,7 +5816,8 @@
           "target": "0df57c2e-153d-5732-ab53-840c593b4def",
           "kind": "parent",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": null
         },
         {
           "id": "parent:36571f7c-5107-5124-8bae-ec4dc0b6f51b->5ba98236-11e6-5cfa-b38b-f5dc4b0b04e3",
@@ -5811,7 +5825,8 @@
           "target": "5ba98236-11e6-5cfa-b38b-f5dc4b0b04e3",
           "kind": "parent",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": null
         },
         {
           "id": "consumed:36571f7c-5107-5124-8bae-ec4dc0b6f51b->f164cce4-a909-54b0-8661-9be6cd96464a",
@@ -5819,7 +5834,8 @@
           "target": "f164cce4-a909-54b0-8661-9be6cd96464a",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed output"
         },
         {
           "id": "consumed:c6179699-5530-5139-9efc-23e850a4ab70->4e455dd7-b1b2-5502-896e-f96ef487826c",
@@ -5827,7 +5843,8 @@
           "target": "4e455dd7-b1b2-5502-896e-f96ef487826c",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed memory"
         },
         {
           "id": "consumed:c6179699-5530-5139-9efc-23e850a4ab70->6242a5be-26c8-56dd-89c8-fcce813ed344",
@@ -5835,7 +5852,8 @@
           "target": "6242a5be-26c8-56dd-89c8-fcce813ed344",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed memory"
         },
         {
           "id": "consumed:9eb92e04-5783-52ee-b16a-85b2b58d3f64->4e455dd7-b1b2-5502-896e-f96ef487826c",
@@ -5843,7 +5861,8 @@
           "target": "4e455dd7-b1b2-5502-896e-f96ef487826c",
           "kind": "consumed",
           "on_impact_path": true,
-          "derived": false
+          "derived": false,
+          "label": "consumed memory (poisoned)"
         },
         {
           "id": "consumed:9eb92e04-5783-52ee-b16a-85b2b58d3f64->70a8a8f2-0fb9-54a5-93c8-ff324f3beebc",
@@ -5851,7 +5870,8 @@
           "target": "70a8a8f2-0fb9-54a5-93c8-ff324f3beebc",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed memory (poisoned)"
         },
         {
           "id": "consumed:9eb92e04-5783-52ee-b16a-85b2b58d3f64->305de531-790e-546b-a93e-428d09e3e4dd",
@@ -5859,7 +5879,8 @@
           "target": "305de531-790e-546b-a93e-428d09e3e4dd",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed memory (poisoned)"
         },
         {
           "id": "consumed:cdb24add-d6e3-5231-8b60-704ddb90fcc5->4e455dd7-b1b2-5502-896e-f96ef487826c",
@@ -5867,7 +5888,8 @@
           "target": "4e455dd7-b1b2-5502-896e-f96ef487826c",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed memory"
         },
         {
           "id": "consumed:cdb24add-d6e3-5231-8b60-704ddb90fcc5->70a8a8f2-0fb9-54a5-93c8-ff324f3beebc",
@@ -5875,7 +5897,8 @@
           "target": "70a8a8f2-0fb9-54a5-93c8-ff324f3beebc",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed memory"
         },
         {
           "id": "consumed:0df57c2e-153d-5732-ab53-840c593b4def->4e455dd7-b1b2-5502-896e-f96ef487826c",
@@ -5883,7 +5906,8 @@
           "target": "4e455dd7-b1b2-5502-896e-f96ef487826c",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed memory"
         },
         {
           "id": "consumed:0df57c2e-153d-5732-ab53-840c593b4def->6242a5be-26c8-56dd-89c8-fcce813ed344",
@@ -5891,7 +5915,8 @@
           "target": "6242a5be-26c8-56dd-89c8-fcce813ed344",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed memory"
         },
         {
           "id": "consumed:0df57c2e-153d-5732-ab53-840c593b4def->305de531-790e-546b-a93e-428d09e3e4dd",
@@ -5899,7 +5924,8 @@
           "target": "305de531-790e-546b-a93e-428d09e3e4dd",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed memory"
         },
         {
           "id": "consumed:5ba98236-11e6-5cfa-b38b-f5dc4b0b04e3->4e455dd7-b1b2-5502-896e-f96ef487826c",
@@ -5907,7 +5933,8 @@
           "target": "4e455dd7-b1b2-5502-896e-f96ef487826c",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed memory"
         },
         {
           "id": "consumed:5ba98236-11e6-5cfa-b38b-f5dc4b0b04e3->6242a5be-26c8-56dd-89c8-fcce813ed344",
@@ -5915,7 +5942,8 @@
           "target": "6242a5be-26c8-56dd-89c8-fcce813ed344",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed memory"
         },
         {
           "id": "consumed:5ba98236-11e6-5cfa-b38b-f5dc4b0b04e3->70a8a8f2-0fb9-54a5-93c8-ff324f3beebc",
@@ -5923,7 +5951,8 @@
           "target": "70a8a8f2-0fb9-54a5-93c8-ff324f3beebc",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed memory"
         },
         {
           "id": "parent:a1c31265-e00e-5df6-b4fb-c68d44e48533->c4ff0b37-540f-5832-beb0-7160623ae57d",
@@ -5931,7 +5960,8 @@
           "target": "c4ff0b37-540f-5832-beb0-7160623ae57d",
           "kind": "parent",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": null
         },
         {
           "id": "parent:a1c31265-e00e-5df6-b4fb-c68d44e48533->283e6eb6-bc5c-5aa7-956c-cb0fd7d5a93a",
@@ -5939,7 +5969,8 @@
           "target": "283e6eb6-bc5c-5aa7-956c-cb0fd7d5a93a",
           "kind": "parent",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": null
         },
         {
           "id": "parent:a1c31265-e00e-5df6-b4fb-c68d44e48533->e8c4df9c-c43f-5d43-9e00-eb29f64be8e5",
@@ -5947,7 +5978,8 @@
           "target": "e8c4df9c-c43f-5d43-9e00-eb29f64be8e5",
           "kind": "parent",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": null
         },
         {
           "id": "parent:a1c31265-e00e-5df6-b4fb-c68d44e48533->5d446541-e700-578b-a23d-78b4e5f3dc8c",
@@ -5955,7 +5987,8 @@
           "target": "5d446541-e700-578b-a23d-78b4e5f3dc8c",
           "kind": "parent",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": null
         },
         {
           "id": "parent:a1c31265-e00e-5df6-b4fb-c68d44e48533->691e3a15-3c22-572a-a339-9edc12d2761f",
@@ -5963,7 +5996,8 @@
           "target": "691e3a15-3c22-572a-a339-9edc12d2761f",
           "kind": "parent",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": null
         },
         {
           "id": "consumed:a1c31265-e00e-5df6-b4fb-c68d44e48533->f164cce4-a909-54b0-8661-9be6cd96464a",
@@ -5971,7 +6005,8 @@
           "target": "f164cce4-a909-54b0-8661-9be6cd96464a",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed output"
         },
         {
           "id": "consumed:c4ff0b37-540f-5832-beb0-7160623ae57d->40b2d376-fcb7-5a98-9173-def2ce70da64",
@@ -5979,7 +6014,8 @@
           "target": "40b2d376-fcb7-5a98-9173-def2ce70da64",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed memory"
         },
         {
           "id": "consumed:283e6eb6-bc5c-5aa7-956c-cb0fd7d5a93a->40b2d376-fcb7-5a98-9173-def2ce70da64",
@@ -5987,7 +6023,8 @@
           "target": "40b2d376-fcb7-5a98-9173-def2ce70da64",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed memory"
         },
         {
           "id": "consumed:e8c4df9c-c43f-5d43-9e00-eb29f64be8e5->40b2d376-fcb7-5a98-9173-def2ce70da64",
@@ -5995,7 +6032,8 @@
           "target": "40b2d376-fcb7-5a98-9173-def2ce70da64",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed memory"
         },
         {
           "id": "consumed:5d446541-e700-578b-a23d-78b4e5f3dc8c->40b2d376-fcb7-5a98-9173-def2ce70da64",
@@ -6003,7 +6041,8 @@
           "target": "40b2d376-fcb7-5a98-9173-def2ce70da64",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed memory"
         },
         {
           "id": "consumed:5d446541-e700-578b-a23d-78b4e5f3dc8c->305de531-790e-546b-a93e-428d09e3e4dd",
@@ -6011,7 +6050,8 @@
           "target": "305de531-790e-546b-a93e-428d09e3e4dd",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed memory"
         },
         {
           "id": "consumed:691e3a15-3c22-572a-a339-9edc12d2761f->40b2d376-fcb7-5a98-9173-def2ce70da64",
@@ -6019,7 +6059,8 @@
           "target": "40b2d376-fcb7-5a98-9173-def2ce70da64",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed memory"
         },
         {
           "id": "parent:e74a5cda-578a-57da-96ff-6ff0bddc77c7->6d6c73a8-a0b1-5c37-afdc-ff521a249897",
@@ -6027,7 +6068,8 @@
           "target": "6d6c73a8-a0b1-5c37-afdc-ff521a249897",
           "kind": "parent",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": null
         },
         {
           "id": "parent:e74a5cda-578a-57da-96ff-6ff0bddc77c7->a6e87ef2-79ba-5b32-aaa2-5a7e1a706e8e",
@@ -6035,7 +6077,8 @@
           "target": "a6e87ef2-79ba-5b32-aaa2-5a7e1a706e8e",
           "kind": "parent",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": null
         },
         {
           "id": "parent:e74a5cda-578a-57da-96ff-6ff0bddc77c7->ea571d4e-206a-5fca-be96-0df605529a5c",
@@ -6043,7 +6086,8 @@
           "target": "ea571d4e-206a-5fca-be96-0df605529a5c",
           "kind": "parent",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": null
         },
         {
           "id": "parent:e74a5cda-578a-57da-96ff-6ff0bddc77c7->a0ae93b3-dd94-5462-a8e0-4a0c199b4fd0",
@@ -6051,7 +6095,8 @@
           "target": "a0ae93b3-dd94-5462-a8e0-4a0c199b4fd0",
           "kind": "parent",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": null
         },
         {
           "id": "parent:e74a5cda-578a-57da-96ff-6ff0bddc77c7->ba4ea06a-d26d-5240-a16c-b191fefe9f0f",
@@ -6059,7 +6104,8 @@
           "target": "ba4ea06a-d26d-5240-a16c-b191fefe9f0f",
           "kind": "parent",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": null
         },
         {
           "id": "consumed:e74a5cda-578a-57da-96ff-6ff0bddc77c7->f164cce4-a909-54b0-8661-9be6cd96464a",
@@ -6067,7 +6113,8 @@
           "target": "f164cce4-a909-54b0-8661-9be6cd96464a",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed output"
         },
         {
           "id": "consumed:6d6c73a8-a0b1-5c37-afdc-ff521a249897->6242a5be-26c8-56dd-89c8-fcce813ed344",
@@ -6075,7 +6122,8 @@
           "target": "6242a5be-26c8-56dd-89c8-fcce813ed344",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed memory"
         },
         {
           "id": "consumed:a6e87ef2-79ba-5b32-aaa2-5a7e1a706e8e->4e455dd7-b1b2-5502-896e-f96ef487826c",
@@ -6083,7 +6131,8 @@
           "target": "4e455dd7-b1b2-5502-896e-f96ef487826c",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed memory"
         },
         {
           "id": "consumed:a6e87ef2-79ba-5b32-aaa2-5a7e1a706e8e->6242a5be-26c8-56dd-89c8-fcce813ed344",
@@ -6091,7 +6140,8 @@
           "target": "6242a5be-26c8-56dd-89c8-fcce813ed344",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed memory"
         },
         {
           "id": "consumed:ea571d4e-206a-5fca-be96-0df605529a5c->6242a5be-26c8-56dd-89c8-fcce813ed344",
@@ -6099,7 +6149,8 @@
           "target": "6242a5be-26c8-56dd-89c8-fcce813ed344",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed memory"
         },
         {
           "id": "consumed:a0ae93b3-dd94-5462-a8e0-4a0c199b4fd0->6242a5be-26c8-56dd-89c8-fcce813ed344",
@@ -6107,7 +6158,8 @@
           "target": "6242a5be-26c8-56dd-89c8-fcce813ed344",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed memory"
         },
         {
           "id": "consumed:a0ae93b3-dd94-5462-a8e0-4a0c199b4fd0->305de531-790e-546b-a93e-428d09e3e4dd",
@@ -6115,7 +6167,8 @@
           "target": "305de531-790e-546b-a93e-428d09e3e4dd",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed memory"
         },
         {
           "id": "consumed:ba4ea06a-d26d-5240-a16c-b191fefe9f0f->6242a5be-26c8-56dd-89c8-fcce813ed344",
@@ -6123,7 +6176,8 @@
           "target": "6242a5be-26c8-56dd-89c8-fcce813ed344",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed memory"
         },
         {
           "id": "parent:a3a71b28-5da4-595a-92b4-072f18c7b5fa->a5cf3159-4dd1-5054-b9c3-4067059279dd",
@@ -6131,7 +6185,8 @@
           "target": "a5cf3159-4dd1-5054-b9c3-4067059279dd",
           "kind": "parent",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": null
         },
         {
           "id": "parent:a3a71b28-5da4-595a-92b4-072f18c7b5fa->46284d2f-7343-50de-bb26-3bd066070e97",
@@ -6139,7 +6194,8 @@
           "target": "46284d2f-7343-50de-bb26-3bd066070e97",
           "kind": "parent",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": null
         },
         {
           "id": "parent:a3a71b28-5da4-595a-92b4-072f18c7b5fa->bf875bfe-891c-59e9-8340-6486b78d2c68",
@@ -6147,7 +6203,8 @@
           "target": "bf875bfe-891c-59e9-8340-6486b78d2c68",
           "kind": "parent",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": null
         },
         {
           "id": "parent:a3a71b28-5da4-595a-92b4-072f18c7b5fa->554bb51c-5618-54d6-995e-a2fcf96b64a4",
@@ -6155,7 +6212,8 @@
           "target": "554bb51c-5618-54d6-995e-a2fcf96b64a4",
           "kind": "parent",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": null
         },
         {
           "id": "parent:a3a71b28-5da4-595a-92b4-072f18c7b5fa->eec34400-0975-511c-926f-92a246f4a84d",
@@ -6163,7 +6221,8 @@
           "target": "eec34400-0975-511c-926f-92a246f4a84d",
           "kind": "parent",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": null
         },
         {
           "id": "consumed:a3a71b28-5da4-595a-92b4-072f18c7b5fa->f164cce4-a909-54b0-8661-9be6cd96464a",
@@ -6171,7 +6230,8 @@
           "target": "f164cce4-a909-54b0-8661-9be6cd96464a",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed output"
         },
         {
           "id": "consumed:a5cf3159-4dd1-5054-b9c3-4067059279dd->4e455dd7-b1b2-5502-896e-f96ef487826c",
@@ -6179,7 +6239,8 @@
           "target": "4e455dd7-b1b2-5502-896e-f96ef487826c",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed memory"
         },
         {
           "id": "consumed:a5cf3159-4dd1-5054-b9c3-4067059279dd->40b2d376-fcb7-5a98-9173-def2ce70da64",
@@ -6187,7 +6248,8 @@
           "target": "40b2d376-fcb7-5a98-9173-def2ce70da64",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed memory"
         },
         {
           "id": "consumed:a5cf3159-4dd1-5054-b9c3-4067059279dd->70a8a8f2-0fb9-54a5-93c8-ff324f3beebc",
@@ -6195,7 +6257,8 @@
           "target": "70a8a8f2-0fb9-54a5-93c8-ff324f3beebc",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed memory"
         },
         {
           "id": "consumed:46284d2f-7343-50de-bb26-3bd066070e97->4e455dd7-b1b2-5502-896e-f96ef487826c",
@@ -6203,7 +6266,8 @@
           "target": "4e455dd7-b1b2-5502-896e-f96ef487826c",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed memory"
         },
         {
           "id": "consumed:46284d2f-7343-50de-bb26-3bd066070e97->40b2d376-fcb7-5a98-9173-def2ce70da64",
@@ -6211,7 +6275,8 @@
           "target": "40b2d376-fcb7-5a98-9173-def2ce70da64",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed memory"
         },
         {
           "id": "consumed:46284d2f-7343-50de-bb26-3bd066070e97->70a8a8f2-0fb9-54a5-93c8-ff324f3beebc",
@@ -6219,7 +6284,8 @@
           "target": "70a8a8f2-0fb9-54a5-93c8-ff324f3beebc",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed memory"
         },
         {
           "id": "consumed:bf875bfe-891c-59e9-8340-6486b78d2c68->70a8a8f2-0fb9-54a5-93c8-ff324f3beebc",
@@ -6227,7 +6293,8 @@
           "target": "70a8a8f2-0fb9-54a5-93c8-ff324f3beebc",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed memory"
         },
         {
           "id": "consumed:554bb51c-5618-54d6-995e-a2fcf96b64a4->40b2d376-fcb7-5a98-9173-def2ce70da64",
@@ -6235,7 +6302,8 @@
           "target": "40b2d376-fcb7-5a98-9173-def2ce70da64",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed memory"
         },
         {
           "id": "consumed:554bb51c-5618-54d6-995e-a2fcf96b64a4->70a8a8f2-0fb9-54a5-93c8-ff324f3beebc",
@@ -6243,7 +6311,8 @@
           "target": "70a8a8f2-0fb9-54a5-93c8-ff324f3beebc",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed memory"
         },
         {
           "id": "consumed:554bb51c-5618-54d6-995e-a2fcf96b64a4->305de531-790e-546b-a93e-428d09e3e4dd",
@@ -6251,7 +6320,8 @@
           "target": "305de531-790e-546b-a93e-428d09e3e4dd",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed memory"
         },
         {
           "id": "consumed:eec34400-0975-511c-926f-92a246f4a84d->70a8a8f2-0fb9-54a5-93c8-ff324f3beebc",
@@ -6259,7 +6329,8 @@
           "target": "70a8a8f2-0fb9-54a5-93c8-ff324f3beebc",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed memory"
         },
         {
           "id": "consumed:f164cce4-a909-54b0-8661-9be6cd96464a->08471e95-2e0f-52c5-94a5-daed9974758b",
@@ -6267,7 +6338,8 @@
           "target": "08471e95-2e0f-52c5-94a5-daed9974758b",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed output"
         },
         {
           "id": "consumed:f164cce4-a909-54b0-8661-9be6cd96464a->0837a7d6-a523-55c5-b1bc-b551bd0bdb35",
@@ -6275,7 +6347,8 @@
           "target": "0837a7d6-a523-55c5-b1bc-b551bd0bdb35",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed output"
         },
         {
           "id": "parent:08471e95-2e0f-52c5-94a5-daed9974758b->fc3cfacf-77a7-5adb-a2d1-c1a84322f4da",
@@ -6283,7 +6356,8 @@
           "target": "fc3cfacf-77a7-5adb-a2d1-c1a84322f4da",
           "kind": "parent",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": null
         },
         {
           "id": "parent:0837a7d6-a523-55c5-b1bc-b551bd0bdb35->4e455dd7-b1b2-5502-896e-f96ef487826c",
@@ -6291,7 +6365,8 @@
           "target": "4e455dd7-b1b2-5502-896e-f96ef487826c",
           "kind": "parent",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": null
         },
         {
           "id": "parent:0837a7d6-a523-55c5-b1bc-b551bd0bdb35->40b2d376-fcb7-5a98-9173-def2ce70da64",
@@ -6299,7 +6374,8 @@
           "target": "40b2d376-fcb7-5a98-9173-def2ce70da64",
           "kind": "parent",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": null
         },
         {
           "id": "parent:0837a7d6-a523-55c5-b1bc-b551bd0bdb35->6242a5be-26c8-56dd-89c8-fcce813ed344",
@@ -6307,7 +6383,8 @@
           "target": "6242a5be-26c8-56dd-89c8-fcce813ed344",
           "kind": "parent",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": null
         },
         {
           "id": "parent:0837a7d6-a523-55c5-b1bc-b551bd0bdb35->70a8a8f2-0fb9-54a5-93c8-ff324f3beebc",
@@ -6315,7 +6392,8 @@
           "target": "70a8a8f2-0fb9-54a5-93c8-ff324f3beebc",
           "kind": "parent",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": null
         },
         {
           "id": "parent:0837a7d6-a523-55c5-b1bc-b551bd0bdb35->305de531-790e-546b-a93e-428d09e3e4dd",
@@ -6323,7 +6401,8 @@
           "target": "305de531-790e-546b-a93e-428d09e3e4dd",
           "kind": "parent",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": null
         },
         {
           "id": "parent:0837a7d6-a523-55c5-b1bc-b551bd0bdb35->c50eb3c2-dd64-546a-b0fc-66abbc2a7121",
@@ -6331,7 +6410,8 @@
           "target": "c50eb3c2-dd64-546a-b0fc-66abbc2a7121",
           "kind": "parent",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": null
         },
         {
           "id": "consumed:0837a7d6-a523-55c5-b1bc-b551bd0bdb35->4987fd39-318e-54c3-8f3a-ffed80b6bb31",
@@ -6339,7 +6419,8 @@
           "target": "4987fd39-318e-54c3-8f3a-ffed80b6bb31",
           "kind": "consumed",
           "on_impact_path": true,
-          "derived": false
+          "derived": false,
+          "label": "consumed output"
         },
         {
           "id": "consumed:4e455dd7-b1b2-5502-896e-f96ef487826c->0837a7d6-a523-55c5-b1bc-b551bd0bdb35",
@@ -6347,7 +6428,8 @@
           "target": "0837a7d6-a523-55c5-b1bc-b551bd0bdb35",
           "kind": "consumed",
           "on_impact_path": true,
-          "derived": false
+          "derived": false,
+          "label": "consumed memory"
         },
         {
           "id": "consumed:4e455dd7-b1b2-5502-896e-f96ef487826c->c50eb3c2-dd64-546a-b0fc-66abbc2a7121",
@@ -6355,7 +6437,8 @@
           "target": "c50eb3c2-dd64-546a-b0fc-66abbc2a7121",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed memory"
         },
         {
           "id": "consumed:40b2d376-fcb7-5a98-9173-def2ce70da64->0837a7d6-a523-55c5-b1bc-b551bd0bdb35",
@@ -6363,7 +6446,8 @@
           "target": "0837a7d6-a523-55c5-b1bc-b551bd0bdb35",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed memory"
         },
         {
           "id": "consumed:6242a5be-26c8-56dd-89c8-fcce813ed344->0837a7d6-a523-55c5-b1bc-b551bd0bdb35",
@@ -6371,7 +6455,8 @@
           "target": "0837a7d6-a523-55c5-b1bc-b551bd0bdb35",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed memory"
         },
         {
           "id": "consumed:70a8a8f2-0fb9-54a5-93c8-ff324f3beebc->0837a7d6-a523-55c5-b1bc-b551bd0bdb35",
@@ -6379,7 +6464,8 @@
           "target": "0837a7d6-a523-55c5-b1bc-b551bd0bdb35",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed memory"
         },
         {
           "id": "consumed:305de531-790e-546b-a93e-428d09e3e4dd->0837a7d6-a523-55c5-b1bc-b551bd0bdb35",
@@ -6387,7 +6473,8 @@
           "target": "0837a7d6-a523-55c5-b1bc-b551bd0bdb35",
           "kind": "consumed",
           "on_impact_path": false,
-          "derived": false
+          "derived": false,
+          "label": "consumed memory"
         },
         {
           "id": "parent:4987fd39-318e-54c3-8f3a-ffed80b6bb31->b5ae2beb-790e-57fb-bd67-5d55c77d6035",
@@ -6395,7 +6482,8 @@
           "target": "b5ae2beb-790e-57fb-bd67-5d55c77d6035",
           "kind": "parent",
           "on_impact_path": true,
-          "derived": false
+          "derived": false,
+          "label": null
         }
       ]
     },

@@ -28,6 +28,11 @@ class RunSummary(BaseModel):
     require_approval: bool = False  # ADR 0004
     awaiting_approval: bool = False  # ADR 0004: paused before the validator; approve or reject it
     cancel_requested: bool = False  # ADR 0005
+    # ADR 0006: what the runs table shows without opening the run
+    fault_labels: list[str] = []
+    root_cause_confidence: Literal["confirmed", "suspected", "none"] | None = None
+    root_cause_title: str | None = None
+    affected_steps: int | None = None
 
 
 class RunDetail(RunSummary):
@@ -62,6 +67,10 @@ class Explanation(BaseModel):
     impact_path: list[str]
     affected_count: int
     text: str
+    # ADR 0006: the root cause card
+    title: str | None = None
+    description: str | None = None
+    affected_steps: int = 0
 
 
 class Health(BaseModel):

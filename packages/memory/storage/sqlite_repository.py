@@ -19,7 +19,7 @@ from sqlalchemy import Connection, Engine, text
 from event_store.engine import write_transaction
 from memory.ranking import tokenize
 from memory.scope import scope_key
-from shared.models import FactVersion, MemoryActivity, Scope, VersionMeta
+from shared.models import FactSummary, FactVersion, MemoryActivity, Scope, VersionMeta
 
 _VERSION_COLUMNS = """
     v.id AS version_id, v.rowid AS version_rowid, v.fact_id, v.version, v.content, v.metadata,
@@ -256,6 +256,52 @@ class SqliteMemoryRepository:
                 {**_scope_params(scope), "fact_id": str(fact_id)},
             ).all()
         return [_row_to_version(r) for r in rows]
+
+    def list_facts(self, scope: Scope, key_contains: str | None, limit: int) -> list[FactSummary]:
+        where = f"{_IN_SCOPE}"
+        params: dict[str, Any] = {**_scope_params(scope), "limit": limit}
+        if key_contains:
+            where += " AND instr(lower(f.fact_key), lower(:needle)) > 0"
+            params["needle"] = key_contains
+        with self._engine.connect() as c:
+            rows = c.execute(
+                text(
+                    f"SELECT {_VERSION_COLUMNS}, (SELECT count(*) FROM memory_fact_versions x WHERE x.fact_id = f.id) "
+                    "AS n_versions, f.updated_at AS fact_updated FROM memory_facts f "
+                    f"JOIN memory_fact_versions v ON v.id = f.active_version_id WHERE {where} "
+                    "ORDER BY f.updated_at DESC, f.fact_key LIMIT :limit"
+                ),
+                params,
+            ).all()
+        return [
+            FactSummary(
+                fact=_row_to_version(r), versions=int(r.n_versions), updated_at=datetime.fromisoformat(r.fact_updated)
+            )
+            for r in rows
+        ]
+
+    def activities(self, run_id: UUID) -> list[MemoryActivity]:
+        with self._engine.connect() as c:
+            rows = c.execute(
+                text("SELECT * FROM memory_activities WHERE run_id = :r ORDER BY created_at, rowid"),
+                {"r": str(run_id)},
+            ).mappings()
+            return [
+                MemoryActivity(
+                    id=UUID(m["id"]),
+                    project_id=m["project_id"],
+                    user_id=m["user_id"],
+                    activity_type=m["activity_type"],
+                    run_id=UUID(m["run_id"]) if m["run_id"] else None,
+                    event_id=UUID(m["event_id"]) if m["event_id"] else None,
+                    agent_name=m["agent_name"],
+                    query=m["query"],
+                    fact_version_ids=[UUID(i) for i in json.loads(m["fact_version_ids"] or "[]")],
+                    ranking=json.loads(m["ranking"] or "[]"),
+                    created_at=datetime.fromisoformat(m["created_at"]),
+                )
+                for m in rows
+            ]
 
     def similarities(self, scope: Scope, embedding: list[float], version_ids: list[UUID]) -> dict[UUID, float]:
         if not version_ids:

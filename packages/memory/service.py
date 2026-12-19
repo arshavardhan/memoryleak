@@ -11,7 +11,7 @@ from memory.errors import EmbeddingError, MemoryValidationError
 from memory.filters import matches, validate_filter
 from memory.ranking import CANDIDATES, reciprocal_rank_fusion
 from memory.scope import validate_fact, validate_query, validate_scope
-from shared.models import EventType, FactVersion, MemoryActivity, Scope, SearchResult, VersionMeta
+from shared.models import EventType, FactSummary, FactVersion, MemoryActivity, Scope, SearchResult, VersionMeta
 from shared.ports import EmbeddingProvider, EventRecorder, MemoryRepository
 
 FILTERED_CANDIDATES = 200  # wider pool when a filter or threshold will drop candidates
@@ -228,6 +228,19 @@ class DefaultMemoryService:
     def get_history(self, scope: Scope, fact_id: UUID) -> list[FactVersion]:
         validate_scope(scope)
         return self._repo.history(scope, fact_id)
+
+    def list_facts(self, scope: Scope, key_contains: str | None = None, limit: int = 100) -> list[FactSummary]:
+        """The memory ledger: active facts in one scope, newest change first."""
+        validate_scope(scope)
+        if not 1 <= limit <= 500:
+            raise MemoryValidationError("limit must be between 1 and 500")
+        if key_contains is not None and len(key_contains) > 200:
+            raise MemoryValidationError("key filter exceeds 200 characters")
+        return self._repo.list_facts(scope, key_contains or None, limit)
+
+    def run_activity(self, run_id: UUID) -> list[MemoryActivity]:
+        """Every save and search one run made, in order."""
+        return self._repo.activities(run_id)
 
 
 def _save_output(v: FactVersion) -> dict[str, Any]:

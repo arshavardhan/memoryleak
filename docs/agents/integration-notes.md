@@ -148,6 +148,26 @@ Migration `0001` executes it with the configured dimensions. What the repository
 - A failed `llm_call` with `metadata.recovered_by = "fallback_model"` was redone by the fallback
   model. Show it as recovered, not as a failure.
 
+### Changes in 0.5 (ADR 0006): one endpoint per screen element
+
+| Screen | Endpoint |
+| --- | --- |
+| Overview metrics, charts, insights, latest failure | `GET /api/overview?days=7` (or 30, 90) |
+| Recent executions search and filter tabs | `GET /api/runs?q=…&status=failed&limit=…&offset=…`. Tab counts are in `overview.totals` |
+| Run header, Export JSON | `GET /api/runs/{id}`, `GET /api/runs/{id}/export` |
+| Root cause card | `GET /api/runs/{id}/explain` (`title`, `description`, `affected_steps`) |
+| Execution graph | `GET /api/runs/{id}/graph` (edges have `label`) |
+| Event inspector | `GET /api/events/{id}/detail`. For "View in memory ledger", call `GET /api/memory/facts/{memory.fact_id}/history?project_id=…&user_id=…` using `memory.scope` |
+| Timeline, State Changes, Analytics tabs | `/events`, `/replay`, `/analytics` |
+| Data Lineage tab | `GET /api/runs/{id}/lineage` |
+| Failure Impact tab | `GET /api/runs/{id}/impact` |
+| Memory tab | `GET /api/runs/{id}/memory` |
+| Memory page | `GET /api/memory/facts?project_id=demo&user_id=baseline&q=` |
+| Connect page | `GET /api/connect` |
+| Version in the sidebar | `GET /api/health` → `version` |
+
+Costs are `null` until `pricing.yaml` has prices for the models. Show "Unavailable", not "$0".
+
 ## 8. Not verified here
 
 - **Real-model runs**: `tests/integration/test_real_model.py` (5 healthy + 5 poisoned in a row) needs
