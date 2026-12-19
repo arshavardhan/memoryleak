@@ -1,0 +1,52 @@
+# Local hooks only (no hook downloads): everything runs from the project's own dev install.
+#   pip install -e ".[dev]" && pre-commit install
+repos:
+  - repo: local
+    hooks:
+      - id: ruff
+        name: ruff (lint)
+        entry: ruff check --fix
+        language: system
+        types: [python]
+      - id: ruff-format
+        name: ruff (format)
+        entry: ruff format
+        language: system
+        types: [python]
+      - id: mypy
+        name: mypy --strict
+        entry: mypy packages apps/api
+        language: system
+        pass_filenames: false
+        types: [python]
+      - id: import-linter
+        name: import-linter (LLD layers)
+        entry: lint-imports
+        language: system
+        pass_filenames: false
+        types: [python]
+      - id: pytest
+        name: pytest (unit + e2e, no LLM)
+        entry: pytest
+        language: system
+        pass_filenames: false
+        types: [python]
+      # frontend (apps/web, owned by the frontend builder): run only when its files change
+      - id: eslint
+        name: eslint (apps/web)
+        entry: bash -c 'cd apps/web && npx --no-install eslint .'
+        language: system
+        pass_filenames: false
+        files: ^apps/web/.*\.(ts|tsx|js|jsx)$
+      - id: prettier
+        name: prettier --check (apps/web)
+        entry: bash -c 'cd apps/web && npx --no-install prettier --check .'
+        language: system
+        pass_filenames: false
+        files: ^apps/web/
+      - id: tsc
+        name: tsc --noEmit (apps/web)
+        entry: bash -c 'cd apps/web && npx --no-install tsc --noEmit'
+        language: system
+        pass_filenames: false
+        files: ^apps/web/.*\.(ts|tsx)$

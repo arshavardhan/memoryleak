@@ -8,3 +8,10 @@ __pycache__/
 *.db
 *.db-wal
 *.db-shm
+.memoryleak/
+apps/web/node_modules/
+apps/web/dist/
+*.egg-info/
+build/
+dist/
+.venv/

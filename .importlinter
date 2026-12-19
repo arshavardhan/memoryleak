@@ -2,21 +2,50 @@
 root_packages =
     shared
     observability
+    event_store
     agent_runtime
     memory
     failure_injection
     causal_analysis
     replay
     analytics
+    app_core
+    api
+    mcp_server
+    cli
+    memoryleak
 include_external_packages = True
 
 [importlinter:contract:layers]
 name = Layered architecture (LLD section 4)
 type = layers
 layers =
+    api : mcp_server : cli : memoryleak
+    app_core
     agent_runtime : memory : failure_injection : causal_analysis : replay : analytics
-    observability
+    observability | event_store
     shared
+
+[importlinter:contract:adapters]
+name = Adapters import only app_core and shared (no repositories, no domain packages)
+type = forbidden
+allow_indirect_imports = True
+source_modules =
+    api
+    mcp_server
+    cli
+forbidden_modules =
+    event_store
+    observability
+    agent_runtime
+    memory
+    failure_injection
+    causal_analysis
+    replay
+    analytics
+    sqlalchemy
+    langgraph
+    openai
 
 [importlinter:contract:pure-analysis]
 name = Analysis packages are pure and import only shared
@@ -27,14 +56,36 @@ source_modules =
     analytics
 forbidden_modules =
     observability
+    event_store
     agent_runtime
     memory
     failure_injection
+    app_core
     openai
     langgraph
     langchain_core
     sqlalchemy
     sqlite_vec
+
+[importlinter:contract:shared-kernel]
+name = shared imports nothing from the project
+type = forbidden
+source_modules =
+    shared
+forbidden_modules =
+    observability
+    event_store
+    agent_runtime
+    memory
+    failure_injection
+    causal_analysis
+    replay
+    analytics
+    app_core
+    api
+    mcp_server
+    cli
+    memoryleak
 
 [importlinter:contract:memory-independent]
 name = Memory engine does not depend on the runtime or faults
