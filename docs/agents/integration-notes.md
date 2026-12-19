@@ -9,9 +9,9 @@ tooling was folded into `pyproject.toml`, `.importlinter` and `.pre-commit-confi
 agent packages now run against the real event store, migrations and composition root. The
 signatures below are recorded in `docs/adr/0002-agent-runtime-tracing-extensions.md`.
 
-## 2. Observability API the agents use (please implement exactly)
+## 2. Observability API the agents use (implemented)
 
-The contract lists the SDK names but not their signatures. The agents rely on these:
+The contract lists the SDK names but not their signatures. These are the ones in use:
 
 | Name | Signature / behaviour |
 | --- | --- |
@@ -39,20 +39,20 @@ single place the linking rules live.
 - **Not defined in the contract** (please confirm or replace): `VersionMeta` (`created_by_agent`,
   `source_run_id`, `source_event_id`, `embedding_model`, `metadata`) and `MemoryActivity` (one
   `memory_activities` row). See `packages/shared/models.py`.
-- `shared.errors`: `MemoryLeakError` with class attribute `event_flags: tuple[str, ...]`,
-  `ProviderError`, `SchemaInvalidError` (`event_flags = ("schema_invalid",)`), `ValidationError`.
-  `memory.EmbeddingError` subclasses `ProviderError`.
+- `shared.errors`: `MemoryLeakError` (`code`, `event_flags`) → `NotFound`, `ValidationFailed`,
+  `ScopeViolation`, `Unauthorized`, `ProviderError` → `EmbeddingError`, `SchemaInvalidError`
+  (`event_flags = ("schema_invalid",)`). The API maps each to one HTTP status.
 
-## 4. Wiring in `app_core.container.build_container`
+## 4. Wiring in `app_core.container.build_container` (as built)
 
 ```python
 from agent_runtime import OpenAICompatibleChatModel, RuntimeDeps, run_workflow
 from causal_analysis import analyze_run, build_graph
 from memory import make_memory_service
 
-memory = make_memory_service(settings, engine, recorder)  # SQLite or in-memory per MEMORY_BACKEND
-chat = OpenAICompatibleChatModel.from_settings(settings)
-runtime = RuntimeDeps(runs=run_repo, chat=chat, memory=memory)
+memory = make_memory_service(settings, engine, recorder, embedder)  # SQLite or in-memory per MEMORY_BACKEND
+chat = chat or OpenAICompatibleChatModel.from_settings(settings)
+runtime = RuntimeDeps(runs=run_repo, chat=chat, memory=memory, recorder=recorder)
 
 # RunService.start(task, faults):
 #   run_id = run_repo.create(project_id, task or load_dataset().default_task, faults, is_sandbox=bool(faults))
@@ -64,11 +64,10 @@ runtime = RuntimeDeps(runs=run_repo, chat=chat, memory=memory)
 `run_workflow` calls `RunRepository.finish(run_id, status)` itself (only it knows the verdict), so
 `RunService` should not finish the run again.
 
-## 5. Memory tables (review of the backend migration)
+## 5. Memory tables (reviewed: migration 0001 executes `memory_ddl`)
 
 `packages/memory/storage/schema.py::memory_ddl(dimensions)` is the one source of the memory DDL.
-Please have the Alembic migration `op.execute()` each statement instead of re-typing them. What the
-repository relies on, so check these if the migration is hand-written:
+Migration `0001` executes it with the configured dimensions. What the repository relies on:
 
 - `memory_fact_versions.rowid` is an explicit `INTEGER NOT NULL UNIQUE` column (assigned as
   `max(rowid)+1` inside the write transaction) linking to `memory_vectors.version_rowid`.
@@ -79,8 +78,8 @@ repository relies on, so check these if the migration is hand-written:
   their FTS rows (history) and are excluded by joining on `active_version_id`.
 - `memory_activities` has a CHECK on `activity_type IN ('save','search')` and indexes on scope and `run_id`.
 - The engine must load sqlite-vec (≥ 0.1.6) on every connection, as the contract says.
-- Concurrency: writes use SQLAlchemy's default deferred transaction. With MCP and the API writing to
-  the same file, consider `BEGIN IMMEDIATE` for write transactions in the engine factory.
+- Concurrency: every write (events, runs, memory) goes through `event_store.write_transaction`
+  (`BEGIN IMMEDIATE`); a two-process test proves unique event sequences.
 
 ## 6. Contract questions (need team agreement — nothing was changed on my own)
 
@@ -92,7 +91,7 @@ repository relies on, so check these if the migration is hand-written:
 3. `FaultPlan.from_specs(specs, defaults=None)`: added an optional `defaults` keyword so the runtime,
    which knows the dataset, supplies "the right answer's `range_km`" for `memory_poison`.
    Backward compatible with the contract signature.
-4. `run_started.input_payload` shape is `{"state": {...}, "faults": [...], "is_sandbox": bool, "scope": {...}}`.
+4. `run_started.input_payload` shape is `{"task", "state": {...}, "faults": [...], "is_sandbox": bool, "scope": {...}}`.
    Replay reads `input["state"]` (falls back to the whole input).
 5. Validator checks two deterministic rules beyond "each claim matches the dataset", otherwise
    `wrong_output` could never fail: the recommended scooter must be the one the detail claims are
@@ -113,4 +112,4 @@ repository relies on, so check these if the migration is hand-written:
 
 - **Real-model runs**: `tests/integration/test_real_model.py` (5 healthy + 5 poisoned in a row) needs
   `LLM_API_KEY` or `LLM_BASE_URL` and was **not run** in this build environment. Run it once keys are set.
-- Behaviour against the backend's real `observability`/`event_store` (covered by section 2 once merged).
+- The React dashboard (`apps/web`) is the frontend builder's; the API serves it once built.
