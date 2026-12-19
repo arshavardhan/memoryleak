@@ -1,0 +1,50 @@
+[
+  {
+    "name": "healthy",
+    "file": "healthy.json",
+    "description": "Healthy run: every claim matches the dataset; validation passes.",
+    "status": "succeeded"
+  },
+  {
+    "name": "memory_poison",
+    "file": "memory_poison.json",
+    "description": "Sandbox run: scooter:volta-x1:range_km poisoned to 40 at save time; Validator fails naming it.",
+    "status": "failed"
+  },
+  {
+    "name": "tool_error",
+    "file": "tool_error.json",
+    "description": "Sandbox run: search_products raises; Research fails.",
+    "status": "failed"
+  },
+  {
+    "name": "corrupt_state",
+    "file": "corrupt_state.json",
+    "description": "Sandbox run: Research's `facts` update is removed; Analysis fails for missing input.",
+    "status": "failed"
+  },
+  {
+    "name": "wrong_output",
+    "file": "wrong_output.json",
+    "description": "Sandbox run: Analysis's recommendation is swapped; Validator catches the mismatch.",
+    "status": "failed"
+  },
+  {
+    "name": "validation_failure",
+    "file": "validation_failure.json",
+    "description": "Sandbox run: the Validator's verdict is forced to fail.",
+    "status": "failed"
+  },
+  {
+    "name": "missing_link",
+    "file": "missing_link.json",
+    "description": "memory_poison with the search→save consumed links missing: no edge may be invented between them.",
+    "status": "failed"
+  },
+  {
+    "name": "unmarked_wrong_fact",
+    "file": "unmarked_wrong_fact.json",
+    "description": "memory_poison with all injection markers removed: root cause falls back to the newest write of the named fact, labelled suspected.",
+    "status": "failed"
+  }
+]

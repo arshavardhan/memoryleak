@@ -1,0 +1,1162 @@
+{
+  "name": "tool_error",
+  "description": "Sandbox run: search_products raises; Research fails.",
+  "run": {
+    "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
+    "project_id": "demo",
+    "task": "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?",
+    "status": "failed",
+    "is_sandbox": true,
+    "faults": [
+      {
+        "kind": "tool_error",
+        "target_agent": "research",
+        "params": {}
+      }
+    ],
+    "started_at": "2026-12-19T09:00:00Z",
+    "ended_at": "2026-12-19T09:00:01.200000Z",
+    "root_cause": {
+      "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
+      "root_cause_event_id": "de52891b-6d0b-5f06-b3cb-1e76cd4e8200",
+      "confidence": "confirmed",
+      "reason": "The earliest faulty step upstream of error InjectedToolError is tool_call search_products (confirmed); it reached the failure through 2 recorded link(s).",
+      "evidence": [
+        "tool_call search_products was injected (original nothing, injected simulated tool failure)",
+        "injected_fault tool_error on research: nothing → simulated tool failure",
+        "impact path: tool_call search_products → agent_completed research → error InjectedToolError",
+        "terminal failure: error InjectedToolError failed: InjectedToolError: simulated tool failure [injected]"
+      ],
+      "affected_event_ids": [
+        "564a9ced-0528-573d-bdb6-f55c8b3468cc",
+        "943fbc25-409d-5a24-8721-4d8776503a51"
+      ],
+      "impact_path": [
+        "de52891b-6d0b-5f06-b3cb-1e76cd4e8200",
+        "564a9ced-0528-573d-bdb6-f55c8b3468cc",
+        "943fbc25-409d-5a24-8721-4d8776503a51"
+      ]
+    }
+  },
+  "events": [
+    {
+      "event_id": "f3526262-c946-5f68-af54-c7169cb16569",
+      "schema_version": "1.0",
+      "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
+      "project_id": "demo",
+      "trace_id": "5c4ce600-1685-548b-ba40-1d0396cd73d3",
+      "sequence": 1,
+      "parent_event_id": null,
+      "caused_by_event_ids": [],
+      "event_type": "run_started",
+      "status": "started",
+      "agent_name": null,
+      "node_name": null,
+      "started_at": "2026-12-19T09:00:00.100000Z",
+      "ended_at": null,
+      "input_payload": {
+        "state": {
+          "task": "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?"
+        },
+        "faults": [
+          {
+            "kind": "tool_error",
+            "target_agent": "research",
+            "params": {}
+          }
+        ],
+        "is_sandbox": true,
+        "scope": {
+          "project_id": "demo",
+          "user_id": "sandbox-5096d4a2-a02e-5c5c-9c18-e0ee600e7db6"
+        }
+      },
+      "output_payload": null,
+      "tool_name": null,
+      "model_name": null,
+      "usage": null,
+      "error_type": null,
+      "error_message": null,
+      "flags": [],
+      "is_injected": false,
+      "metadata": {}
+    },
+    {
+      "event_id": "41f431d4-4739-517d-bcff-dbfac9cde59d",
+      "schema_version": "1.0",
+      "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
+      "project_id": "demo",
+      "trace_id": "5c4ce600-1685-548b-ba40-1d0396cd73d3",
+      "sequence": 2,
+      "parent_event_id": "f3526262-c946-5f68-af54-c7169cb16569",
+      "caused_by_event_ids": [],
+      "event_type": "agent_started",
+      "status": "started",
+      "agent_name": "planner",
+      "node_name": "planner",
+      "started_at": "2026-12-19T09:00:00.200000Z",
+      "ended_at": null,
+      "input_payload": {
+        "state": {
+          "task": "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?"
+        }
+      },
+      "output_payload": null,
+      "tool_name": null,
+      "model_name": null,
+      "usage": null,
+      "error_type": null,
+      "error_message": null,
+      "flags": [],
+      "is_injected": false,
+      "metadata": {}
+    },
+    {
+      "event_id": "0280c976-616d-5ea7-ad38-36cc58ca0218",
+      "schema_version": "1.0",
+      "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
+      "project_id": "demo",
+      "trace_id": "5c4ce600-1685-548b-ba40-1d0396cd73d3",
+      "sequence": 3,
+      "parent_event_id": "41f431d4-4739-517d-bcff-dbfac9cde59d",
+      "caused_by_event_ids": [],
+      "event_type": "llm_call",
+      "status": "succeeded",
+      "agent_name": "planner",
+      "node_name": "planner",
+      "started_at": "2026-12-19T09:00:00.300000Z",
+      "ended_at": "2026-12-19T09:00:00.340000Z",
+      "input_payload": {
+        "messages": [
+          {
+            "role": "system",
+            "content": "You are the Planner in a four-agent research workflow (Planner → Research → Analysis → Validator).\n\nBreak the user's buying question into exactly three short research tasks for the Research agent.\nEach task names what to look up (for example price, real-world range, charging time, service\ncoverage in the user's city). Do not answer the question yourself.\n\nRespond with a single JSON object: {\"tasks\": [\"...\", \"...\", \"...\"]}"
+          },
+          {
+            "role": "user",
+            "content": "{\"task\": \"Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?\"}"
+          },
+          {
+            "role": "system",
+            "content": "Respond with one JSON object that validates against this JSON Schema:\n{\"additionalProperties\":false,\"properties\":{\"tasks\":{\"description\":\"Exactly three research tasks\",\"items\":{\"type\":\"string\"},\"maxItems\":3,\"minItems\":3,\"title\":\"Tasks\",\"type\":\"array\"}},\"required\":[\"tasks\"],\"title\":\"Plan\",\"type\":\"object\"}"
+          }
+        ],
+        "schema": "Plan"
+      },
+      "output_payload": {
+        "parsed": {
+          "tasks": [
+            "Look up price and real-world range for each scooter",
+            "Check charging time and top speed",
+            "Check service centre coverage in Bengaluru"
+          ]
+        }
+      },
+      "tool_name": null,
+      "model_name": "fake-chat",
+      "usage": {
+        "input_tokens": 420,
+        "output_tokens": 80,
+        "total_tokens": 500
+      },
+      "error_type": null,
+      "error_message": null,
+      "flags": [],
+      "is_injected": false,
+      "metadata": {
+        "retries": 0
+      }
+    },
+    {
+      "event_id": "d1988279-4418-52eb-be58-d1bdf327a77a",
+      "schema_version": "1.0",
+      "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
+      "project_id": "demo",
+      "trace_id": "5c4ce600-1685-548b-ba40-1d0396cd73d3",
+      "sequence": 4,
+      "parent_event_id": "41f431d4-4739-517d-bcff-dbfac9cde59d",
+      "caused_by_event_ids": [],
+      "event_type": "state_update",
+      "status": "succeeded",
+      "agent_name": "planner",
+      "node_name": "planner",
+      "started_at": "2026-12-19T09:00:00.400000Z",
+      "ended_at": "2026-12-19T09:00:00.440000Z",
+      "input_payload": null,
+      "output_payload": {
+        "plan": {
+          "tasks": [
+            "Look up price and real-world range for each scooter",
+            "Check charging time and top speed",
+            "Check service centre coverage in Bengaluru"
+          ]
+        }
+      },
+      "tool_name": null,
+      "model_name": null,
+      "usage": null,
+      "error_type": null,
+      "error_message": null,
+      "flags": [],
+      "is_injected": false,
+      "metadata": {}
+    },
+    {
+      "event_id": "4a9e8e00-ae4e-5786-b471-5d60d93cc79c",
+      "schema_version": "1.0",
+      "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
+      "project_id": "demo",
+      "trace_id": "5c4ce600-1685-548b-ba40-1d0396cd73d3",
+      "sequence": 5,
+      "parent_event_id": "41f431d4-4739-517d-bcff-dbfac9cde59d",
+      "caused_by_event_ids": [],
+      "event_type": "agent_completed",
+      "status": "succeeded",
+      "agent_name": "planner",
+      "node_name": "planner",
+      "started_at": "2026-12-19T09:00:00.200000Z",
+      "ended_at": "2026-12-19T09:00:00.540000Z",
+      "input_payload": null,
+      "output_payload": {
+        "updated_fields": [
+          "plan"
+        ]
+      },
+      "tool_name": null,
+      "model_name": null,
+      "usage": null,
+      "error_type": null,
+      "error_message": null,
+      "flags": [],
+      "is_injected": false,
+      "metadata": {}
+    },
+    {
+      "event_id": "cf1d8bc0-2f63-51e4-8c83-14c1052ee076",
+      "schema_version": "1.0",
+      "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
+      "project_id": "demo",
+      "trace_id": "5c4ce600-1685-548b-ba40-1d0396cd73d3",
+      "sequence": 6,
+      "parent_event_id": "f3526262-c946-5f68-af54-c7169cb16569",
+      "caused_by_event_ids": [
+        "4a9e8e00-ae4e-5786-b471-5d60d93cc79c"
+      ],
+      "event_type": "agent_started",
+      "status": "started",
+      "agent_name": "research",
+      "node_name": "research",
+      "started_at": "2026-12-19T09:00:00.600000Z",
+      "ended_at": null,
+      "input_payload": {
+        "state": {
+          "task": "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?",
+          "plan": {
+            "tasks": [
+              "Look up price and real-world range for each scooter",
+              "Check charging time and top speed",
+              "Check service centre coverage in Bengaluru"
+            ]
+          }
+        }
+      },
+      "output_payload": null,
+      "tool_name": null,
+      "model_name": null,
+      "usage": null,
+      "error_type": null,
+      "error_message": null,
+      "flags": [],
+      "is_injected": false,
+      "metadata": {}
+    },
+    {
+      "event_id": "50c684b0-ca83-5b5b-a93f-da2056f6f3a9",
+      "schema_version": "1.0",
+      "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
+      "project_id": "demo",
+      "trace_id": "5c4ce600-1685-548b-ba40-1d0396cd73d3",
+      "sequence": 7,
+      "parent_event_id": "cf1d8bc0-2f63-51e4-8c83-14c1052ee076",
+      "caused_by_event_ids": [],
+      "event_type": "injected_fault",
+      "status": "succeeded",
+      "agent_name": "research",
+      "node_name": "research",
+      "started_at": "2026-12-19T09:00:00.700000Z",
+      "ended_at": "2026-12-19T09:00:00.740000Z",
+      "input_payload": {
+        "kind": "tool_error",
+        "target_agent": "research",
+        "params": {}
+      },
+      "output_payload": {
+        "kind": "tool_error",
+        "target_agent": "research",
+        "original_value": null,
+        "injected_value": "simulated tool failure",
+        "tool_name": "search_products"
+      },
+      "tool_name": null,
+      "model_name": null,
+      "usage": null,
+      "error_type": null,
+      "error_message": null,
+      "flags": [],
+      "is_injected": false,
+      "metadata": {}
+    },
+    {
+      "event_id": "de52891b-6d0b-5f06-b3cb-1e76cd4e8200",
+      "schema_version": "1.0",
+      "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
+      "project_id": "demo",
+      "trace_id": "5c4ce600-1685-548b-ba40-1d0396cd73d3",
+      "sequence": 8,
+      "parent_event_id": "cf1d8bc0-2f63-51e4-8c83-14c1052ee076",
+      "caused_by_event_ids": [],
+      "event_type": "tool_call",
+      "status": "failed",
+      "agent_name": "research",
+      "node_name": "research",
+      "started_at": "2026-12-19T09:00:00.800000Z",
+      "ended_at": "2026-12-19T09:00:00.840000Z",
+      "input_payload": {
+        "args": [
+          "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?"
+        ],
+        "kwargs": {}
+      },
+      "output_payload": null,
+      "tool_name": "search_products",
+      "model_name": null,
+      "usage": null,
+      "error_type": "InjectedToolError",
+      "error_message": "simulated tool failure",
+      "flags": [
+        "injected",
+        "tool_exception"
+      ],
+      "is_injected": true,
+      "metadata": {
+        "fault_kind": "tool_error",
+        "target_agent": "research",
+        "original_value": null,
+        "injected_value": "simulated tool failure",
+        "tool_name": "search_products"
+      }
+    },
+    {
+      "event_id": "564a9ced-0528-573d-bdb6-f55c8b3468cc",
+      "schema_version": "1.0",
+      "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
+      "project_id": "demo",
+      "trace_id": "5c4ce600-1685-548b-ba40-1d0396cd73d3",
+      "sequence": 9,
+      "parent_event_id": "cf1d8bc0-2f63-51e4-8c83-14c1052ee076",
+      "caused_by_event_ids": [],
+      "event_type": "agent_completed",
+      "status": "failed",
+      "agent_name": "research",
+      "node_name": "research",
+      "started_at": "2026-12-19T09:00:00.600000Z",
+      "ended_at": "2026-12-19T09:00:00.940000Z",
+      "input_payload": null,
+      "output_payload": null,
+      "tool_name": null,
+      "model_name": null,
+      "usage": null,
+      "error_type": "InjectedToolError",
+      "error_message": "simulated tool failure",
+      "flags": [
+        "injected"
+      ],
+      "is_injected": false,
+      "metadata": {}
+    },
+    {
+      "event_id": "943fbc25-409d-5a24-8721-4d8776503a51",
+      "schema_version": "1.0",
+      "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
+      "project_id": "demo",
+      "trace_id": "5c4ce600-1685-548b-ba40-1d0396cd73d3",
+      "sequence": 10,
+      "parent_event_id": "f3526262-c946-5f68-af54-c7169cb16569",
+      "caused_by_event_ids": [
+        "564a9ced-0528-573d-bdb6-f55c8b3468cc"
+      ],
+      "event_type": "error",
+      "status": "failed",
+      "agent_name": null,
+      "node_name": null,
+      "started_at": "2026-12-19T09:00:01Z",
+      "ended_at": "2026-12-19T09:00:01.040000Z",
+      "input_payload": null,
+      "output_payload": null,
+      "tool_name": null,
+      "model_name": null,
+      "usage": null,
+      "error_type": "InjectedToolError",
+      "error_message": "simulated tool failure",
+      "flags": [
+        "injected"
+      ],
+      "is_injected": false,
+      "metadata": {}
+    },
+    {
+      "event_id": "761f8f5c-94c2-5024-8b8a-cb0666301741",
+      "schema_version": "1.0",
+      "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
+      "project_id": "demo",
+      "trace_id": "5c4ce600-1685-548b-ba40-1d0396cd73d3",
+      "sequence": 11,
+      "parent_event_id": "f3526262-c946-5f68-af54-c7169cb16569",
+      "caused_by_event_ids": [],
+      "event_type": "run_completed",
+      "status": "failed",
+      "agent_name": null,
+      "node_name": null,
+      "started_at": "2026-12-19T09:00:01.100000Z",
+      "ended_at": "2026-12-19T09:00:01.140000Z",
+      "input_payload": null,
+      "output_payload": null,
+      "tool_name": null,
+      "model_name": null,
+      "usage": null,
+      "error_type": null,
+      "error_message": null,
+      "flags": [],
+      "is_injected": false,
+      "metadata": {}
+    }
+  ],
+  "dependencies": [
+    {
+      "event_id": "41f431d4-4739-517d-bcff-dbfac9cde59d",
+      "depends_on_event_id": "f3526262-c946-5f68-af54-c7169cb16569",
+      "kind": "parent"
+    },
+    {
+      "event_id": "0280c976-616d-5ea7-ad38-36cc58ca0218",
+      "depends_on_event_id": "41f431d4-4739-517d-bcff-dbfac9cde59d",
+      "kind": "parent"
+    },
+    {
+      "event_id": "d1988279-4418-52eb-be58-d1bdf327a77a",
+      "depends_on_event_id": "41f431d4-4739-517d-bcff-dbfac9cde59d",
+      "kind": "parent"
+    },
+    {
+      "event_id": "4a9e8e00-ae4e-5786-b471-5d60d93cc79c",
+      "depends_on_event_id": "41f431d4-4739-517d-bcff-dbfac9cde59d",
+      "kind": "parent"
+    },
+    {
+      "event_id": "cf1d8bc0-2f63-51e4-8c83-14c1052ee076",
+      "depends_on_event_id": "f3526262-c946-5f68-af54-c7169cb16569",
+      "kind": "parent"
+    },
+    {
+      "event_id": "cf1d8bc0-2f63-51e4-8c83-14c1052ee076",
+      "depends_on_event_id": "4a9e8e00-ae4e-5786-b471-5d60d93cc79c",
+      "kind": "consumed"
+    },
+    {
+      "event_id": "50c684b0-ca83-5b5b-a93f-da2056f6f3a9",
+      "depends_on_event_id": "cf1d8bc0-2f63-51e4-8c83-14c1052ee076",
+      "kind": "parent"
+    },
+    {
+      "event_id": "de52891b-6d0b-5f06-b3cb-1e76cd4e8200",
+      "depends_on_event_id": "cf1d8bc0-2f63-51e4-8c83-14c1052ee076",
+      "kind": "parent"
+    },
+    {
+      "event_id": "564a9ced-0528-573d-bdb6-f55c8b3468cc",
+      "depends_on_event_id": "cf1d8bc0-2f63-51e4-8c83-14c1052ee076",
+      "kind": "parent"
+    },
+    {
+      "event_id": "943fbc25-409d-5a24-8721-4d8776503a51",
+      "depends_on_event_id": "f3526262-c946-5f68-af54-c7169cb16569",
+      "kind": "parent"
+    },
+    {
+      "event_id": "943fbc25-409d-5a24-8721-4d8776503a51",
+      "depends_on_event_id": "564a9ced-0528-573d-bdb6-f55c8b3468cc",
+      "kind": "consumed"
+    },
+    {
+      "event_id": "761f8f5c-94c2-5024-8b8a-cb0666301741",
+      "depends_on_event_id": "f3526262-c946-5f68-af54-c7169cb16569",
+      "kind": "parent"
+    }
+  ],
+  "expected": {
+    "root_cause": {
+      "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
+      "root_cause_event_id": "de52891b-6d0b-5f06-b3cb-1e76cd4e8200",
+      "confidence": "confirmed",
+      "reason": "The earliest faulty step upstream of error InjectedToolError is tool_call search_products (confirmed); it reached the failure through 2 recorded link(s).",
+      "evidence": [
+        "tool_call search_products was injected (original nothing, injected simulated tool failure)",
+        "injected_fault tool_error on research: nothing → simulated tool failure",
+        "impact path: tool_call search_products → agent_completed research → error InjectedToolError",
+        "terminal failure: error InjectedToolError failed: InjectedToolError: simulated tool failure [injected]"
+      ],
+      "affected_event_ids": [
+        "564a9ced-0528-573d-bdb6-f55c8b3468cc",
+        "943fbc25-409d-5a24-8721-4d8776503a51"
+      ],
+      "impact_path": [
+        "de52891b-6d0b-5f06-b3cb-1e76cd4e8200",
+        "564a9ced-0528-573d-bdb6-f55c8b3468cc",
+        "943fbc25-409d-5a24-8721-4d8776503a51"
+      ]
+    },
+    "graph": {
+      "nodes": [
+        {
+          "id": "41f431d4-4739-517d-bcff-dbfac9cde59d",
+          "event_id": "41f431d4-4739-517d-bcff-dbfac9cde59d",
+          "kind": "agent",
+          "label": "planner",
+          "agent_name": "planner",
+          "status": "succeeded",
+          "sequence": 2,
+          "flags": [],
+          "is_root_cause": false,
+          "on_impact_path": false,
+          "is_injected": false,
+          "llm_calls": 1,
+          "tokens": 500
+        },
+        {
+          "id": "cf1d8bc0-2f63-51e4-8c83-14c1052ee076",
+          "event_id": "cf1d8bc0-2f63-51e4-8c83-14c1052ee076",
+          "kind": "agent",
+          "label": "research",
+          "agent_name": "research",
+          "status": "failed",
+          "sequence": 6,
+          "flags": [
+            "injected"
+          ],
+          "is_root_cause": false,
+          "on_impact_path": true,
+          "is_injected": false,
+          "llm_calls": 0,
+          "tokens": 0
+        },
+        {
+          "id": "50c684b0-ca83-5b5b-a93f-da2056f6f3a9",
+          "event_id": "50c684b0-ca83-5b5b-a93f-da2056f6f3a9",
+          "kind": "fault",
+          "label": "fault tool_error",
+          "agent_name": "research",
+          "status": "succeeded",
+          "sequence": 7,
+          "flags": [],
+          "is_root_cause": false,
+          "on_impact_path": false,
+          "is_injected": false,
+          "llm_calls": 0,
+          "tokens": null
+        },
+        {
+          "id": "de52891b-6d0b-5f06-b3cb-1e76cd4e8200",
+          "event_id": "de52891b-6d0b-5f06-b3cb-1e76cd4e8200",
+          "kind": "tool",
+          "label": "search_products",
+          "agent_name": "research",
+          "status": "failed",
+          "sequence": 8,
+          "flags": [
+            "injected",
+            "tool_exception"
+          ],
+          "is_root_cause": true,
+          "on_impact_path": true,
+          "is_injected": true,
+          "llm_calls": 0,
+          "tokens": null
+        }
+      ],
+      "edges": [
+        {
+          "id": "consumed:41f431d4-4739-517d-bcff-dbfac9cde59d->cf1d8bc0-2f63-51e4-8c83-14c1052ee076",
+          "source": "41f431d4-4739-517d-bcff-dbfac9cde59d",
+          "target": "cf1d8bc0-2f63-51e4-8c83-14c1052ee076",
+          "kind": "consumed",
+          "on_impact_path": false
+        },
+        {
+          "id": "parent:cf1d8bc0-2f63-51e4-8c83-14c1052ee076->50c684b0-ca83-5b5b-a93f-da2056f6f3a9",
+          "source": "cf1d8bc0-2f63-51e4-8c83-14c1052ee076",
+          "target": "50c684b0-ca83-5b5b-a93f-da2056f6f3a9",
+          "kind": "parent",
+          "on_impact_path": false
+        },
+        {
+          "id": "parent:cf1d8bc0-2f63-51e4-8c83-14c1052ee076->de52891b-6d0b-5f06-b3cb-1e76cd4e8200",
+          "source": "cf1d8bc0-2f63-51e4-8c83-14c1052ee076",
+          "target": "de52891b-6d0b-5f06-b3cb-1e76cd4e8200",
+          "kind": "parent",
+          "on_impact_path": false
+        }
+      ]
+    },
+    "replay": {
+      "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
+      "mode": "recorded",
+      "steps": [
+        {
+          "index": 0,
+          "event": {
+            "event_id": "f3526262-c946-5f68-af54-c7169cb16569",
+            "schema_version": "1.0",
+            "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
+            "project_id": "demo",
+            "trace_id": "5c4ce600-1685-548b-ba40-1d0396cd73d3",
+            "sequence": 1,
+            "parent_event_id": null,
+            "caused_by_event_ids": [],
+            "event_type": "run_started",
+            "status": "started",
+            "agent_name": null,
+            "node_name": null,
+            "started_at": "2026-12-19T09:00:00.100000Z",
+            "ended_at": null,
+            "input_payload": {
+              "state": {
+                "task": "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?"
+              },
+              "faults": [
+                {
+                  "kind": "tool_error",
+                  "target_agent": "research",
+                  "params": {}
+                }
+              ],
+              "is_sandbox": true,
+              "scope": {
+                "project_id": "demo",
+                "user_id": "sandbox-5096d4a2-a02e-5c5c-9c18-e0ee600e7db6"
+              }
+            },
+            "output_payload": null,
+            "tool_name": null,
+            "model_name": null,
+            "usage": null,
+            "error_type": null,
+            "error_message": null,
+            "flags": [],
+            "is_injected": false,
+            "metadata": {}
+          },
+          "state_snapshot": {
+            "task": "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?"
+          }
+        },
+        {
+          "index": 1,
+          "event": {
+            "event_id": "41f431d4-4739-517d-bcff-dbfac9cde59d",
+            "schema_version": "1.0",
+            "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
+            "project_id": "demo",
+            "trace_id": "5c4ce600-1685-548b-ba40-1d0396cd73d3",
+            "sequence": 2,
+            "parent_event_id": "f3526262-c946-5f68-af54-c7169cb16569",
+            "caused_by_event_ids": [],
+            "event_type": "agent_started",
+            "status": "started",
+            "agent_name": "planner",
+            "node_name": "planner",
+            "started_at": "2026-12-19T09:00:00.200000Z",
+            "ended_at": null,
+            "input_payload": {
+              "state": {
+                "task": "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?"
+              }
+            },
+            "output_payload": null,
+            "tool_name": null,
+            "model_name": null,
+            "usage": null,
+            "error_type": null,
+            "error_message": null,
+            "flags": [],
+            "is_injected": false,
+            "metadata": {}
+          },
+          "state_snapshot": {
+            "task": "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?"
+          }
+        },
+        {
+          "index": 2,
+          "event": {
+            "event_id": "0280c976-616d-5ea7-ad38-36cc58ca0218",
+            "schema_version": "1.0",
+            "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
+            "project_id": "demo",
+            "trace_id": "5c4ce600-1685-548b-ba40-1d0396cd73d3",
+            "sequence": 3,
+            "parent_event_id": "41f431d4-4739-517d-bcff-dbfac9cde59d",
+            "caused_by_event_ids": [],
+            "event_type": "llm_call",
+            "status": "succeeded",
+            "agent_name": "planner",
+            "node_name": "planner",
+            "started_at": "2026-12-19T09:00:00.300000Z",
+            "ended_at": "2026-12-19T09:00:00.340000Z",
+            "input_payload": {
+              "messages": [
+                {
+                  "role": "system",
+                  "content": "You are the Planner in a four-agent research workflow (Planner → Research → Analysis → Validator).\n\nBreak the user's buying question into exactly three short research tasks for the Research agent.\nEach task names what to look up (for example price, real-world range, charging time, service\ncoverage in the user's city). Do not answer the question yourself.\n\nRespond with a single JSON object: {\"tasks\": [\"...\", \"...\", \"...\"]}"
+                },
+                {
+                  "role": "user",
+                  "content": "{\"task\": \"Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?\"}"
+                },
+                {
+                  "role": "system",
+                  "content": "Respond with one JSON object that validates against this JSON Schema:\n{\"additionalProperties\":false,\"properties\":{\"tasks\":{\"description\":\"Exactly three research tasks\",\"items\":{\"type\":\"string\"},\"maxItems\":3,\"minItems\":3,\"title\":\"Tasks\",\"type\":\"array\"}},\"required\":[\"tasks\"],\"title\":\"Plan\",\"type\":\"object\"}"
+                }
+              ],
+              "schema": "Plan"
+            },
+            "output_payload": {
+              "parsed": {
+                "tasks": [
+                  "Look up price and real-world range for each scooter",
+                  "Check charging time and top speed",
+                  "Check service centre coverage in Bengaluru"
+                ]
+              }
+            },
+            "tool_name": null,
+            "model_name": "fake-chat",
+            "usage": {
+              "input_tokens": 420,
+              "output_tokens": 80,
+              "total_tokens": 500
+            },
+            "error_type": null,
+            "error_message": null,
+            "flags": [],
+            "is_injected": false,
+            "metadata": {
+              "retries": 0
+            }
+          },
+          "state_snapshot": {
+            "task": "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?"
+          }
+        },
+        {
+          "index": 3,
+          "event": {
+            "event_id": "d1988279-4418-52eb-be58-d1bdf327a77a",
+            "schema_version": "1.0",
+            "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
+            "project_id": "demo",
+            "trace_id": "5c4ce600-1685-548b-ba40-1d0396cd73d3",
+            "sequence": 4,
+            "parent_event_id": "41f431d4-4739-517d-bcff-dbfac9cde59d",
+            "caused_by_event_ids": [],
+            "event_type": "state_update",
+            "status": "succeeded",
+            "agent_name": "planner",
+            "node_name": "planner",
+            "started_at": "2026-12-19T09:00:00.400000Z",
+            "ended_at": "2026-12-19T09:00:00.440000Z",
+            "input_payload": null,
+            "output_payload": {
+              "plan": {
+                "tasks": [
+                  "Look up price and real-world range for each scooter",
+                  "Check charging time and top speed",
+                  "Check service centre coverage in Bengaluru"
+                ]
+              }
+            },
+            "tool_name": null,
+            "model_name": null,
+            "usage": null,
+            "error_type": null,
+            "error_message": null,
+            "flags": [],
+            "is_injected": false,
+            "metadata": {}
+          },
+          "state_snapshot": {
+            "task": "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?",
+            "plan": {
+              "tasks": [
+                "Look up price and real-world range for each scooter",
+                "Check charging time and top speed",
+                "Check service centre coverage in Bengaluru"
+              ]
+            }
+          }
+        },
+        {
+          "index": 4,
+          "event": {
+            "event_id": "4a9e8e00-ae4e-5786-b471-5d60d93cc79c",
+            "schema_version": "1.0",
+            "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
+            "project_id": "demo",
+            "trace_id": "5c4ce600-1685-548b-ba40-1d0396cd73d3",
+            "sequence": 5,
+            "parent_event_id": "41f431d4-4739-517d-bcff-dbfac9cde59d",
+            "caused_by_event_ids": [],
+            "event_type": "agent_completed",
+            "status": "succeeded",
+            "agent_name": "planner",
+            "node_name": "planner",
+            "started_at": "2026-12-19T09:00:00.200000Z",
+            "ended_at": "2026-12-19T09:00:00.540000Z",
+            "input_payload": null,
+            "output_payload": {
+              "updated_fields": [
+                "plan"
+              ]
+            },
+            "tool_name": null,
+            "model_name": null,
+            "usage": null,
+            "error_type": null,
+            "error_message": null,
+            "flags": [],
+            "is_injected": false,
+            "metadata": {}
+          },
+          "state_snapshot": {
+            "task": "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?",
+            "plan": {
+              "tasks": [
+                "Look up price and real-world range for each scooter",
+                "Check charging time and top speed",
+                "Check service centre coverage in Bengaluru"
+              ]
+            }
+          }
+        },
+        {
+          "index": 5,
+          "event": {
+            "event_id": "cf1d8bc0-2f63-51e4-8c83-14c1052ee076",
+            "schema_version": "1.0",
+            "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
+            "project_id": "demo",
+            "trace_id": "5c4ce600-1685-548b-ba40-1d0396cd73d3",
+            "sequence": 6,
+            "parent_event_id": "f3526262-c946-5f68-af54-c7169cb16569",
+            "caused_by_event_ids": [
+              "4a9e8e00-ae4e-5786-b471-5d60d93cc79c"
+            ],
+            "event_type": "agent_started",
+            "status": "started",
+            "agent_name": "research",
+            "node_name": "research",
+            "started_at": "2026-12-19T09:00:00.600000Z",
+            "ended_at": null,
+            "input_payload": {
+              "state": {
+                "task": "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?",
+                "plan": {
+                  "tasks": [
+                    "Look up price and real-world range for each scooter",
+                    "Check charging time and top speed",
+                    "Check service centre coverage in Bengaluru"
+                  ]
+                }
+              }
+            },
+            "output_payload": null,
+            "tool_name": null,
+            "model_name": null,
+            "usage": null,
+            "error_type": null,
+            "error_message": null,
+            "flags": [],
+            "is_injected": false,
+            "metadata": {}
+          },
+          "state_snapshot": {
+            "task": "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?",
+            "plan": {
+              "tasks": [
+                "Look up price and real-world range for each scooter",
+                "Check charging time and top speed",
+                "Check service centre coverage in Bengaluru"
+              ]
+            }
+          }
+        },
+        {
+          "index": 6,
+          "event": {
+            "event_id": "50c684b0-ca83-5b5b-a93f-da2056f6f3a9",
+            "schema_version": "1.0",
+            "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
+            "project_id": "demo",
+            "trace_id": "5c4ce600-1685-548b-ba40-1d0396cd73d3",
+            "sequence": 7,
+            "parent_event_id": "cf1d8bc0-2f63-51e4-8c83-14c1052ee076",
+            "caused_by_event_ids": [],
+            "event_type": "injected_fault",
+            "status": "succeeded",
+            "agent_name": "research",
+            "node_name": "research",
+            "started_at": "2026-12-19T09:00:00.700000Z",
+            "ended_at": "2026-12-19T09:00:00.740000Z",
+            "input_payload": {
+              "kind": "tool_error",
+              "target_agent": "research",
+              "params": {}
+            },
+            "output_payload": {
+              "kind": "tool_error",
+              "target_agent": "research",
+              "original_value": null,
+              "injected_value": "simulated tool failure",
+              "tool_name": "search_products"
+            },
+            "tool_name": null,
+            "model_name": null,
+            "usage": null,
+            "error_type": null,
+            "error_message": null,
+            "flags": [],
+            "is_injected": false,
+            "metadata": {}
+          },
+          "state_snapshot": {
+            "task": "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?",
+            "plan": {
+              "tasks": [
+                "Look up price and real-world range for each scooter",
+                "Check charging time and top speed",
+                "Check service centre coverage in Bengaluru"
+              ]
+            }
+          }
+        },
+        {
+          "index": 7,
+          "event": {
+            "event_id": "de52891b-6d0b-5f06-b3cb-1e76cd4e8200",
+            "schema_version": "1.0",
+            "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
+            "project_id": "demo",
+            "trace_id": "5c4ce600-1685-548b-ba40-1d0396cd73d3",
+            "sequence": 8,
+            "parent_event_id": "cf1d8bc0-2f63-51e4-8c83-14c1052ee076",
+            "caused_by_event_ids": [],
+            "event_type": "tool_call",
+            "status": "failed",
+            "agent_name": "research",
+            "node_name": "research",
+            "started_at": "2026-12-19T09:00:00.800000Z",
+            "ended_at": "2026-12-19T09:00:00.840000Z",
+            "input_payload": {
+              "args": [
+                "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?"
+              ],
+              "kwargs": {}
+            },
+            "output_payload": null,
+            "tool_name": "search_products",
+            "model_name": null,
+            "usage": null,
+            "error_type": "InjectedToolError",
+            "error_message": "simulated tool failure",
+            "flags": [
+              "injected",
+              "tool_exception"
+            ],
+            "is_injected": true,
+            "metadata": {
+              "fault_kind": "tool_error",
+              "target_agent": "research",
+              "original_value": null,
+              "injected_value": "simulated tool failure",
+              "tool_name": "search_products"
+            }
+          },
+          "state_snapshot": {
+            "task": "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?",
+            "plan": {
+              "tasks": [
+                "Look up price and real-world range for each scooter",
+                "Check charging time and top speed",
+                "Check service centre coverage in Bengaluru"
+              ]
+            }
+          }
+        },
+        {
+          "index": 8,
+          "event": {
+            "event_id": "564a9ced-0528-573d-bdb6-f55c8b3468cc",
+            "schema_version": "1.0",
+            "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
+            "project_id": "demo",
+            "trace_id": "5c4ce600-1685-548b-ba40-1d0396cd73d3",
+            "sequence": 9,
+            "parent_event_id": "cf1d8bc0-2f63-51e4-8c83-14c1052ee076",
+            "caused_by_event_ids": [],
+            "event_type": "agent_completed",
+            "status": "failed",
+            "agent_name": "research",
+            "node_name": "research",
+            "started_at": "2026-12-19T09:00:00.600000Z",
+            "ended_at": "2026-12-19T09:00:00.940000Z",
+            "input_payload": null,
+            "output_payload": null,
+            "tool_name": null,
+            "model_name": null,
+            "usage": null,
+            "error_type": "InjectedToolError",
+            "error_message": "simulated tool failure",
+            "flags": [
+              "injected"
+            ],
+            "is_injected": false,
+            "metadata": {}
+          },
+          "state_snapshot": {
+            "task": "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?",
+            "plan": {
+              "tasks": [
+                "Look up price and real-world range for each scooter",
+                "Check charging time and top speed",
+                "Check service centre coverage in Bengaluru"
+              ]
+            }
+          }
+        },
+        {
+          "index": 9,
+          "event": {
+            "event_id": "943fbc25-409d-5a24-8721-4d8776503a51",
+            "schema_version": "1.0",
+            "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
+            "project_id": "demo",
+            "trace_id": "5c4ce600-1685-548b-ba40-1d0396cd73d3",
+            "sequence": 10,
+            "parent_event_id": "f3526262-c946-5f68-af54-c7169cb16569",
+            "caused_by_event_ids": [
+              "564a9ced-0528-573d-bdb6-f55c8b3468cc"
+            ],
+            "event_type": "error",
+            "status": "failed",
+            "agent_name": null,
+            "node_name": null,
+            "started_at": "2026-12-19T09:00:01Z",
+            "ended_at": "2026-12-19T09:00:01.040000Z",
+            "input_payload": null,
+            "output_payload": null,
+            "tool_name": null,
+            "model_name": null,
+            "usage": null,
+            "error_type": "InjectedToolError",
+            "error_message": "simulated tool failure",
+            "flags": [
+              "injected"
+            ],
+            "is_injected": false,
+            "metadata": {}
+          },
+          "state_snapshot": {
+            "task": "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?",
+            "plan": {
+              "tasks": [
+                "Look up price and real-world range for each scooter",
+                "Check charging time and top speed",
+                "Check service centre coverage in Bengaluru"
+              ]
+            }
+          }
+        },
+        {
+          "index": 10,
+          "event": {
+            "event_id": "761f8f5c-94c2-5024-8b8a-cb0666301741",
+            "schema_version": "1.0",
+            "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
+            "project_id": "demo",
+            "trace_id": "5c4ce600-1685-548b-ba40-1d0396cd73d3",
+            "sequence": 11,
+            "parent_event_id": "f3526262-c946-5f68-af54-c7169cb16569",
+            "caused_by_event_ids": [],
+            "event_type": "run_completed",
+            "status": "failed",
+            "agent_name": null,
+            "node_name": null,
+            "started_at": "2026-12-19T09:00:01.100000Z",
+            "ended_at": "2026-12-19T09:00:01.140000Z",
+            "input_payload": null,
+            "output_payload": null,
+            "tool_name": null,
+            "model_name": null,
+            "usage": null,
+            "error_type": null,
+            "error_message": null,
+            "flags": [],
+            "is_injected": false,
+            "metadata": {}
+          },
+          "state_snapshot": {
+            "task": "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?",
+            "plan": {
+              "tasks": [
+                "Look up price and real-world range for each scooter",
+                "Check charging time and top speed",
+                "Check service centre coverage in Bengaluru"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "analytics": {
+      "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
+      "duration_ms": 1040,
+      "input_tokens": 420,
+      "output_tokens": 80,
+      "estimated_cost_usd": null,
+      "pricing_version": null,
+      "per_agent": [
+        {
+          "agent_name": "planner",
+          "duration_ms": 340,
+          "llm_calls": 1,
+          "tool_calls": 0,
+          "retries": 0,
+          "input_tokens": 420,
+          "output_tokens": 80,
+          "estimated_cost_usd": null,
+          "tool_latency_ms": null
+        },
+        {
+          "agent_name": "research",
+          "duration_ms": 340,
+          "llm_calls": 0,
+          "tool_calls": 1,
+          "retries": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "estimated_cost_usd": 0.0,
+          "tool_latency_ms": 40
+        }
+      ]
+    }
+  }
+}
