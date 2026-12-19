@@ -14,6 +14,7 @@ Volta X1, Zippa City, Kaveri E2, Ampro Lite; Volta X1 is the right answer).
 | 5 | Memory panel on the fact | Writer (Research, this run, event id), version history, readers (the search) — and the **baseline** scope still says 115 | `get_history`, scope isolation test |
 | 6 | Replay, step through | State rebuilt step by step; the poisoned value appears in Analysis's claims; "no LLM calls" badge | `build_replay`, import-guard test |
 | 7 | Claude Code: "why did run 42 fail?" | `explain_failure` returns the same root cause and evidence | MCP over stdio, same `app_core` |
+| 8 | `memoryleak eval` | 5 healthy runs pass (quality ≥ 90), all 5 fault kinds detected with the right root cause; latency and tokens | `evaluation` package, ADR 0003 |
 
 Backup if the LLM provider is down: replay and root cause work on recorded runs with no model.
 
@@ -26,7 +27,8 @@ Backup if the LLM provider is down: replay and root cause work on recorded runs 
 | Poisoned facts never leak | **True** | sandbox scope `sandbox-<run_id>`; e2e test shows baseline unchanged |
 | Replay with no LLM calls | **True** | replay imports only `shared`; subprocess test blocks `openai`, `langgraph`, `agent_runtime`, `memory` |
 | Local-first, inside your tools (MCP) | Backend-owned | depends on the backend's `mcp_server`; agents side is pure functions it can call |
-| Works with a real model | **Unverified here** | run `tests/integration/test_real_model.py` with keys before the demo |
+| Works with a real model | **Verify before the demo** | `memoryleak eval` on your model (OpenAI key or `scripts/setup_ollama.sh`) |
+| Measured quality, not vibes | **True** | scorecard + benchmark thresholds, computed by code from recorded events |
 | "Exact cost" | **Do not claim** | cost appears only when `pricing.yaml` is filled in by hand; otherwise "Unavailable" |
 
 Say "sandbox run" and "fictional dataset" out loud; do not describe planned work (roadmap) as done.

@@ -19,6 +19,8 @@ Set `LLM_API_KEY` in `.env` first (see `.env.example`), or run fully offline wit
 ```bash
 memoryleak run-demo                                  # healthy run
 memoryleak run-demo --fault memory_poison:research   # sandbox run; prints the root cause
+memoryleak score latest                              # 0-100 scorecard for the last run
+memoryleak eval                                      # benchmark: 5 healthy + every fault, pass/fail
 memoryleak doctor                                    # checks and fixes
 claude mcp add memory-leak -- memoryleak mcp         # ask "why did the last run fail?"
 ```
@@ -29,7 +31,7 @@ until it is built, `/` shows a short notice and the API reference is at `/api/do
 ## Docs
 
 [Contract](docs/contracts.md) · [HLD](docs/design/hld.md) · [LLD](docs/design/lld.md) ·
-[ADRs](docs/adr) · [REST/WebSocket API](docs/api.md) · [MCP](docs/mcp.md) · [Ollama](docs/ollama.md) ·
+[Agents design](docs/design/agents-lld.md) · [Evaluation](docs/evaluation.md) · [ADRs](docs/adr) · [REST/WebSocket API](docs/api.md) · [MCP](docs/mcp.md) · [Ollama](docs/ollama.md) ·
 [AI agents section](docs/agents/README.md) · [Demo script](docs/agents/demo-script.md) ·
 [Roadmap](docs/roadmap.md)
 

@@ -5,7 +5,7 @@
 #   CHAT_MODEL=qwen2.5:3b bash scripts/setup_ollama.sh   # 8 GB RAM / CPU-only machines
 #
 # Steps: Ollama 0.40.21 → models → check embedding size → .env → venv + locked install →
-#        memoryleak init → doctor → a healthy demo run and a memory_poison demo run.
+#        memoryleak init → doctor → demo runs → `memoryleak eval` (scored validation).
 set -euo pipefail
 
 OLLAMA_VERSION="${OLLAMA_VERSION:-0.40.21}"
@@ -90,6 +90,9 @@ memoryleak doctor || echo "(the dashboard check stays FIX until apps/web is buil
 say "7. Demo: a healthy run, then a memory_poison sandbox run"
 memoryleak run-demo
 memoryleak run-demo --fault memory_poison:research
+
+say "8. Validation: 3 healthy runs + every fault kind, scored (exit 1 if any threshold is missed)"
+memoryleak eval --healthy 3 --fault-repeats 1 --json "eval-$CHAT_MODEL.json"
 
 say "Done. Start the dashboard/API with:  . .venv/bin/activate && memoryleak serve"
 echo "MCP (Claude Code):  claude mcp add memory-leak -- $(pwd)/.venv/bin/memoryleak mcp"

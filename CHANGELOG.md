@@ -2,6 +2,19 @@
 
 All notable changes. Format: [Keep a Changelog](https://keepachangelog.com); versions: SemVer.
 
+## [0.2.0] - 2026-12-19
+
+### Added
+- Evaluation: per-run scorecard (claim accuracy, grounding, coverage, retrieval recall, decision, trace integrity, fault detection, root-cause correctness, 0-100 quality score) and a benchmark with pass/fail thresholds: `memoryleak score`, `memoryleak eval`, `GET /api/runs/{id}/score`, `GET /api/evals/latest`, MCP `score_run`.
+- Judgement check: the dataset's `selection_rule` is given to Analysis and enforced by the Validator.
+- Derived memory links: a missing search→save link is read off the search's recorded results, labelled as derived in evidence and on the graph (`GraphEdge.derived`).
+- `LLM_TIMEOUT_SECONDS` setting; local Ollama setup (`scripts/setup_ollama.sh`, pinned versions) ending in `memoryleak eval`.
+- `docs/design/agents-lld.md`: workflow, memory save/search, classes, root-cause walk (Mermaid); `docs/evaluation.md`; ADR 0003.
+
+### Fixed
+- A correct-facts-but-wrong-choice answer no longer passes.
+- `memoryleak eval` rejects out-of-range options with a usage error.
+
 ## [0.1.0] - 2026-12-19
 
 ### Added

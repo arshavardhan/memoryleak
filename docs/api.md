@@ -21,6 +21,8 @@ TOKEN=$(cat ~/.memoryleak/token); H="Authorization: Bearer $TOKEN"; API=http://1
 | `GET /api/runs/{id}/replay` | `curl -H "$H" $API/runs/$RUN/replay` |
 | `GET /api/runs/{id}/analytics` | `curl -H "$H" $API/runs/$RUN/analytics` |
 | `GET /api/runs/{id}/explain` (extension: same text as MCP/CLI) | `curl -H "$H" $API/runs/$RUN/explain` |
+| `GET /api/runs/{id}/score` (scorecard, ADR 0003) | `curl -H "$H" $API/runs/$RUN/score` |
+| `GET /api/evals/latest` (last `memoryleak eval` report) | `curl -H "$H" $API/evals/latest` |
 | `POST /api/runs/{id}/inject-failure` → 202 new sandbox run | `curl -H "$H" -H 'Content-Type: application/json' -d '{"faults":[{"kind":"tool_error","target_agent":"research"}]}' $API/runs/$RUN/inject-failure` |
 | `POST /api/events/{id}/flag` (adds `manual`, re-analyses) | `curl -H "$H" -H 'Content-Type: application/json' -d '{"reason":"looks stale"}' $API/events/$EVENT/flag` |
 | `POST /api/memory/search` | `curl -H "$H" -H 'Content-Type: application/json' -d '{"scope":{"project_id":"demo","user_id":"baseline"},"query":"Volta X1 range"}' $API/memory/search` |

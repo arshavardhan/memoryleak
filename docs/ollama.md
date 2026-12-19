@@ -8,8 +8,9 @@ CHAT_MODEL=qwen2.5:3b bash scripts/setup_ollama.sh    # 8 GB RAM or CPU-only
 ```
 
 It installs Ollama, pulls the models, checks both endpoints, writes `.env`, installs the
-locked Python dependencies into `.venv`, runs `memoryleak init` and `doctor`, then a healthy
-demo run and a `memory_poison` run.
+locked Python dependencies into `.venv`, runs `memoryleak init` and `doctor` and two demo runs.
+It finishes with `memoryleak eval`, which scores 3 healthy runs and one run of each fault kind and
+exits 1 if any threshold is missed (see [evaluation.md](evaluation.md)).
 
 ## Pinned versions
 
@@ -42,6 +43,7 @@ Copy `.env.ollama.example` to `.env` (the script does this):
 | `API_PORT` | `8000` | |
 | `DEFAULT_PROJECT_ID` | `demo` | |
 | `MAX_PAYLOAD_CHARS` | `20000` | |
+| `LLM_TIMEOUT_SECONDS` | `300` | per call; local models on CPU are slow |
 
 The local token is not a setting: `memoryleak init` creates it, `memoryleak serve` prints a link with it.
 
@@ -104,9 +106,8 @@ env = { MEMORY_LEAK_HOME = "~/.memoryleak-ollama", LLM_BASE_URL = "http://localh
 
 ## Known limits
 
-- **Speed on CPU:** each model call has a 60-second timeout with 3 attempts. A 7B model on a
-  CPU-only laptop can exceed it during the Analysis step; use `qwen2.5:3b`, or a machine with a
-  GPU or Apple Silicon. A configurable timeout would be a new setting (a contract change).
+- **Speed on CPU:** each model call gets `LLM_TIMEOUT_SECONDS` (300 here) and 3 attempts. If
+  `memoryleak eval` shows timeouts, use `qwen2.5:3b` or raise the timeout.
 - **Answer quality:** small local models may pick a different scooter than GPT-class models. The
   Validator still checks every claim against the dataset, and `memory_poison` is still caught,
   because Analysis must quote price and range for every scooter.

@@ -8,6 +8,9 @@
 | `causal_analysis` | `analyze_run`, `build_graph` (pure) | `packages/causal_analysis/tests` |
 | `replay` | `build_replay` (pure, read-only) | `packages/replay/tests` |
 | `analytics` | `run_analytics` (pure) | `packages/analytics/tests` |
+| `evaluation` | `score_run`, `summarize` (pure): scorecards and benchmark | `packages/evaluation/tests` |
+
+Internals with diagrams: [design/agents-lld.md](../design/agents-lld.md). Metrics: [evaluation.md](../evaluation.md).
 
 Shared fixture runs for the frontend: `tests/fixtures/runs/*.json` (`index.json` lists them). Each
 holds `run`, `events`, `dependencies` and `expected.{root_cause, graph, replay, analytics}` exactly
@@ -26,7 +29,7 @@ pytest -m integration           # real provider (LLM_API_KEY, or LLM_BASE_URL fo
 
 - [x] All five fault kinds as registered handlers; an empty plan changes nothing
 - [x] Four agents run from `run_workflow`; every node, model call, tool call and memory operation recorded
-- [ ] 5 healthy runs pass and 5 `memory_poison` runs fail in a row with a **real model** — test written, needs keys
+- [ ] 5 healthy runs pass and 5 `memory_poison` runs fail in a row with a **real model**: run `memoryleak eval` (or `pytest -m integration`) with a key or Ollama
 - [x] Memory engine: all five test files pass on SQLite; scope isolation proven; poisoned facts stay in sandbox scopes
 - [x] Embedding and model failures are visible errors; nothing fake is stored
 - [x] Root cause names the poisoned `memory_save` as confirmed, with evidence and the full impact path

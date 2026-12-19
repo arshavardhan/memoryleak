@@ -93,10 +93,10 @@ Migration `0001` executes it with the configured dimensions. What the repository
    Backward compatible with the contract signature.
 4. `run_started.input_payload` shape is `{"task", "state": {...}, "faults": [...], "is_sandbox": bool, "scope": {...}}`.
    Replay reads `input["state"]` (falls back to the whole input).
-5. Validator checks two deterministic rules beyond "each claim matches the dataset", otherwise
-   `wrong_output` could never fail: the recommended scooter must be the one the detail claims are
-   about, and must be within budget. Failures use the same `{fact_key, expected, actual}` shape
-   (`fact_key = "recommendation"` for the first rule).
+5. Validator checks three deterministic rules beyond "each claim matches the dataset": the
+   recommendation must be within budget, the detail claims must describe it, and it must be the
+   dataset's `selection_rule` pick (ADR 0003). Failures use the same `{fact_key, expected, actual}`
+   shape (`fact_key = "recommendation"`).
 6. Analysis claims: the prompt requires `price_inr` and `range_km` for **every** scooter, plus detail
    fields for the recommended one. This keeps `memory_poison` detectable even when the poisoned
    value changes which scooter the model recommends.

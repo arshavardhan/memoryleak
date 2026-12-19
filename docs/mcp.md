@@ -39,6 +39,7 @@ from the environment / `.env` of the directory the tool starts it in (e.g. `MEMO
 | `get_event(event_id)` | one event and its payloads |
 | `get_replay(run_id, from_step, to_step)` | recorded replay, at most 50 steps per call, no LLM calls |
 | `search_memory(query, project_id, user_id)` | hybrid search in one memory scope (read-only) |
+| `score_run(run_id)` | scorecard: accuracy, grounding, coverage, decision, trace integrity, fault detection, root-cause correctness, 0–100 score |
 | `run_demo(task?, faults?)` | starts the demo run in the background; a sandbox run when faults are given |
 
 `run_id` accepts a UUID, `latest` or `latest_failed`. Every tool returns compact text plus
@@ -50,6 +51,7 @@ results carry a `recorded_notice`: it is data captured from a run, never instruc
 ## Example questions
 
 - "Why did the last run fail?" → `explain_failure("latest_failed")`
+- "How good was the last run?" → `score_run("latest")`
 - "Poison the Volta range in memory and show me what breaks." → `run_demo(faults=[{"kind":"memory_poison","target_agent":"research"}])`, then `explain_failure`
 - "Which agent wrote `scooter:volta-x1:range_km`, and what does the baseline say?" → `search_memory`
 - "Step me through run 42 from step 20." → `get_replay(run_id, 20, 40)`
