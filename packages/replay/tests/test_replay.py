@@ -7,8 +7,8 @@ import sys
 from pathlib import Path
 
 import pytest
-from ml_fixtures import load, names
 
+from ml_fixtures import load, names
 from replay import build_replay
 from shared.models import EventType
 
@@ -82,7 +82,7 @@ t = build_replay(Run.model_validate(raw["run"]), [Event.model_validate(e) for e 
 assert t.mode == "recorded" and len(t.steps) == len(raw["events"])
 print("ok", len(t.steps))
 """
-    env = {**os.environ, "PYTHONPATH": os.pathsep.join(str(ROOT / p) for p in ("packages", "stubs/backend"))}
+    env = {**os.environ, "PYTHONPATH": str(ROOT / "packages")}
     out = subprocess.run(
         [sys.executable, "-c", script, str(ROOT / "tests/fixtures/runs/memory_poison.json")],
         capture_output=True,

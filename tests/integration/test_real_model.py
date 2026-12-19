@@ -1,7 +1,7 @@
 """Real-provider checks (Definition of done): 5 healthy runs pass and 5 memory_poison runs fail
 in a row, with the poisoned fact named. Needs LLM_API_KEY (or LLM_BASE_URL for Ollama).
 
-    PYTHONPATH=packages:stubs/backend:tests/support pytest -c tools/agents-dev/pytest.ini -m integration
+    pytest -m integration
 """
 
 from __future__ import annotations

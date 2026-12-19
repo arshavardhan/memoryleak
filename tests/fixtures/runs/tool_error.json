@@ -55,6 +55,7 @@
       "started_at": "2026-12-19T09:00:00.100000Z",
       "ended_at": null,
       "input_payload": {
+        "task": "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?",
         "state": {
           "task": "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?"
         },
@@ -629,6 +630,7 @@
             "started_at": "2026-12-19T09:00:00.100000Z",
             "ended_at": null,
             "input_payload": {
+              "task": "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?",
               "state": {
                 "task": "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?"
               },

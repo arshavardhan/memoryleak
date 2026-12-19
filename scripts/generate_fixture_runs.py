@@ -4,7 +4,7 @@ Each fixture is a real workflow run (fake model + fake embedder, in-memory memor
 deterministic IDs and timestamps, plus the expected outputs of analyze_run, build_graph,
 build_replay and run_analytics. Re-run after any change to event shapes:
 
-    PYTHONPATH=packages:stubs/backend:tests/support python scripts/generate_fixture_runs.py
+    python scripts/generate_fixture_runs.py   (after `pip install -e .`; pytest config adds tests/support)
 """
 
 from __future__ import annotations
@@ -13,9 +13,11 @@ import json
 import re
 import sys
 import uuid
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tests" / "support"))
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from typing import Any
 
 from analytics import run_analytics
