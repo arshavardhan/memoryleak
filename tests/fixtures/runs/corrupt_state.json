@@ -2068,168 +2068,192 @@
           "source": "c4421b3b-5023-540a-bca7-41070c53e311",
           "target": "4bc9d676-e39f-5bff-a189-ed102babd3c1",
           "kind": "consumed",
-          "on_impact_path": false
+          "on_impact_path": false,
+          "derived": false
         },
         {
           "id": "parent:4bc9d676-e39f-5bff-a189-ed102babd3c1->08a66db8-f68e-5175-812b-b9bea392847f",
           "source": "4bc9d676-e39f-5bff-a189-ed102babd3c1",
           "target": "08a66db8-f68e-5175-812b-b9bea392847f",
           "kind": "parent",
-          "on_impact_path": false
+          "on_impact_path": false,
+          "derived": false
         },
         {
           "id": "parent:4bc9d676-e39f-5bff-a189-ed102babd3c1->70dcc10b-cc48-5cf7-b4df-fdcd9043f41c",
           "source": "4bc9d676-e39f-5bff-a189-ed102babd3c1",
           "target": "70dcc10b-cc48-5cf7-b4df-fdcd9043f41c",
           "kind": "parent",
-          "on_impact_path": false
+          "on_impact_path": false,
+          "derived": false
         },
         {
           "id": "parent:4bc9d676-e39f-5bff-a189-ed102babd3c1->44a386cf-26f4-501e-ac65-1ec9c591c24f",
           "source": "4bc9d676-e39f-5bff-a189-ed102babd3c1",
           "target": "44a386cf-26f4-501e-ac65-1ec9c591c24f",
           "kind": "parent",
-          "on_impact_path": false
+          "on_impact_path": false,
+          "derived": false
         },
         {
           "id": "parent:4bc9d676-e39f-5bff-a189-ed102babd3c1->62d297a5-6ad3-5364-8758-645cc3e0953c",
           "source": "4bc9d676-e39f-5bff-a189-ed102babd3c1",
           "target": "62d297a5-6ad3-5364-8758-645cc3e0953c",
           "kind": "parent",
-          "on_impact_path": false
+          "on_impact_path": false,
+          "derived": false
         },
         {
           "id": "parent:4bc9d676-e39f-5bff-a189-ed102babd3c1->f577caf3-e08c-57a0-9f36-f259134240b5",
           "source": "4bc9d676-e39f-5bff-a189-ed102babd3c1",
           "target": "f577caf3-e08c-57a0-9f36-f259134240b5",
           "kind": "parent",
-          "on_impact_path": false
+          "on_impact_path": false,
+          "derived": false
         },
         {
           "id": "parent:4bc9d676-e39f-5bff-a189-ed102babd3c1->35a55317-bb2d-56a4-ae13-343cecdbcf42",
           "source": "4bc9d676-e39f-5bff-a189-ed102babd3c1",
           "target": "35a55317-bb2d-56a4-ae13-343cecdbcf42",
           "kind": "parent",
-          "on_impact_path": false
+          "on_impact_path": false,
+          "derived": false
         },
         {
           "id": "parent:4bc9d676-e39f-5bff-a189-ed102babd3c1->757cd53e-26dd-5c2e-9c79-7f653133a7c7",
           "source": "4bc9d676-e39f-5bff-a189-ed102babd3c1",
           "target": "757cd53e-26dd-5c2e-9c79-7f653133a7c7",
           "kind": "parent",
-          "on_impact_path": false
+          "on_impact_path": false,
+          "derived": false
         },
         {
           "id": "parent:4bc9d676-e39f-5bff-a189-ed102babd3c1->0dbbf57d-1633-570b-af8d-5b5855b1b22b",
           "source": "4bc9d676-e39f-5bff-a189-ed102babd3c1",
           "target": "0dbbf57d-1633-570b-af8d-5b5855b1b22b",
           "kind": "parent",
-          "on_impact_path": false
+          "on_impact_path": false,
+          "derived": false
         },
         {
           "id": "parent:4bc9d676-e39f-5bff-a189-ed102babd3c1->344aef78-5f08-5686-a238-b723277cffa2",
           "source": "4bc9d676-e39f-5bff-a189-ed102babd3c1",
           "target": "344aef78-5f08-5686-a238-b723277cffa2",
           "kind": "parent",
-          "on_impact_path": false
+          "on_impact_path": false,
+          "derived": false
         },
         {
           "id": "parent:4bc9d676-e39f-5bff-a189-ed102babd3c1->89baa9a4-6c2b-5189-b52f-32d9ac6651fb",
           "source": "4bc9d676-e39f-5bff-a189-ed102babd3c1",
           "target": "89baa9a4-6c2b-5189-b52f-32d9ac6651fb",
           "kind": "parent",
-          "on_impact_path": false
+          "on_impact_path": false,
+          "derived": false
         },
         {
           "id": "parent:4bc9d676-e39f-5bff-a189-ed102babd3c1->16cd8f8a-e2ec-53e6-8a08-cad6fca632ed",
           "source": "4bc9d676-e39f-5bff-a189-ed102babd3c1",
           "target": "16cd8f8a-e2ec-53e6-8a08-cad6fca632ed",
           "kind": "parent",
-          "on_impact_path": false
+          "on_impact_path": false,
+          "derived": false
         },
         {
           "id": "parent:4bc9d676-e39f-5bff-a189-ed102babd3c1->a0f1cbba-05fe-562e-9892-d4ebc1852ccd",
           "source": "4bc9d676-e39f-5bff-a189-ed102babd3c1",
           "target": "a0f1cbba-05fe-562e-9892-d4ebc1852ccd",
           "kind": "parent",
-          "on_impact_path": false
+          "on_impact_path": false,
+          "derived": false
         },
         {
           "id": "parent:4bc9d676-e39f-5bff-a189-ed102babd3c1->5b5fe89f-d922-5dec-b927-a79f6a1e8c0b",
           "source": "4bc9d676-e39f-5bff-a189-ed102babd3c1",
           "target": "5b5fe89f-d922-5dec-b927-a79f6a1e8c0b",
           "kind": "parent",
-          "on_impact_path": false
+          "on_impact_path": false,
+          "derived": false
         },
         {
           "id": "parent:4bc9d676-e39f-5bff-a189-ed102babd3c1->f27dd41f-e100-5ac2-ba2e-a52a2bc39c38",
           "source": "4bc9d676-e39f-5bff-a189-ed102babd3c1",
           "target": "f27dd41f-e100-5ac2-ba2e-a52a2bc39c38",
           "kind": "parent",
-          "on_impact_path": false
+          "on_impact_path": false,
+          "derived": false
         },
         {
           "id": "parent:4bc9d676-e39f-5bff-a189-ed102babd3c1->c7bbdf8e-ffe6-5ede-8209-a2bb35a023c4",
           "source": "4bc9d676-e39f-5bff-a189-ed102babd3c1",
           "target": "c7bbdf8e-ffe6-5ede-8209-a2bb35a023c4",
           "kind": "parent",
-          "on_impact_path": false
+          "on_impact_path": false,
+          "derived": false
         },
         {
           "id": "parent:4bc9d676-e39f-5bff-a189-ed102babd3c1->7e0aa01f-4d82-5259-9932-1b50c1ca5029",
           "source": "4bc9d676-e39f-5bff-a189-ed102babd3c1",
           "target": "7e0aa01f-4d82-5259-9932-1b50c1ca5029",
           "kind": "parent",
-          "on_impact_path": false
+          "on_impact_path": false,
+          "derived": false
         },
         {
           "id": "parent:4bc9d676-e39f-5bff-a189-ed102babd3c1->a6ddef1f-1b5f-51a2-90c3-6d2a054f7bdf",
           "source": "4bc9d676-e39f-5bff-a189-ed102babd3c1",
           "target": "a6ddef1f-1b5f-51a2-90c3-6d2a054f7bdf",
           "kind": "parent",
-          "on_impact_path": false
+          "on_impact_path": false,
+          "derived": false
         },
         {
           "id": "parent:4bc9d676-e39f-5bff-a189-ed102babd3c1->4d77b053-a18c-5449-8516-563f4e591a50",
           "source": "4bc9d676-e39f-5bff-a189-ed102babd3c1",
           "target": "4d77b053-a18c-5449-8516-563f4e591a50",
           "kind": "parent",
-          "on_impact_path": false
+          "on_impact_path": false,
+          "derived": false
         },
         {
           "id": "parent:4bc9d676-e39f-5bff-a189-ed102babd3c1->b4958b65-7076-529b-af2c-3b4bb1dfc888",
           "source": "4bc9d676-e39f-5bff-a189-ed102babd3c1",
           "target": "b4958b65-7076-529b-af2c-3b4bb1dfc888",
           "kind": "parent",
-          "on_impact_path": false
+          "on_impact_path": false,
+          "derived": false
         },
         {
           "id": "parent:4bc9d676-e39f-5bff-a189-ed102babd3c1->d5b6f46b-1b9a-5b0b-93f9-2ed372e17df6",
           "source": "4bc9d676-e39f-5bff-a189-ed102babd3c1",
           "target": "d5b6f46b-1b9a-5b0b-93f9-2ed372e17df6",
           "kind": "parent",
-          "on_impact_path": false
+          "on_impact_path": false,
+          "derived": false
         },
         {
           "id": "parent:4bc9d676-e39f-5bff-a189-ed102babd3c1->c7a96fe1-127c-5660-8033-97bb63259dcc",
           "source": "4bc9d676-e39f-5bff-a189-ed102babd3c1",
           "target": "c7a96fe1-127c-5660-8033-97bb63259dcc",
           "kind": "parent",
-          "on_impact_path": false
+          "on_impact_path": false,
+          "derived": false
         },
         {
           "id": "parent:4bc9d676-e39f-5bff-a189-ed102babd3c1->6b3d6175-029a-53ca-bb77-89dc37956ae5",
           "source": "4bc9d676-e39f-5bff-a189-ed102babd3c1",
           "target": "6b3d6175-029a-53ca-bb77-89dc37956ae5",
           "kind": "parent",
-          "on_impact_path": false
+          "on_impact_path": false,
+          "derived": false
         },
         {
           "id": "consumed:4bc9d676-e39f-5bff-a189-ed102babd3c1->eb6fadd8-b631-5b88-bee8-88b151d4f41e",
           "source": "4bc9d676-e39f-5bff-a189-ed102babd3c1",
           "target": "eb6fadd8-b631-5b88-bee8-88b151d4f41e",
           "kind": "consumed",
-          "on_impact_path": true
+          "on_impact_path": true,
+          "derived": false
         }
       ]
     },
@@ -4131,6 +4155,33 @@
           "estimated_cost_usd": 0.0,
           "tool_latency_ms": null
         }
+      ]
+    },
+    "score": {
+      "run_id": "81a950bd-2a35-5528-85f7-70ecadb92a90",
+      "status": "failed",
+      "is_sandbox": true,
+      "fault_kinds": [
+        "corrupt_state"
+      ],
+      "claim_accuracy": null,
+      "grounding_rate": null,
+      "coverage": null,
+      "retrieval_recall": null,
+      "decision_correct": null,
+      "trace_integrity": 1.0,
+      "derived_links": 0,
+      "fault_detected": true,
+      "root_cause_correct": true,
+      "root_cause_confidence": "confirmed",
+      "duration_ms": 3340,
+      "llm_calls": 1,
+      "retries": 0,
+      "total_tokens": 500,
+      "quality_score": 100.0,
+      "passed": true,
+      "issues": [
+        "the run produced no answer"
       ]
     }
   }

@@ -590,21 +590,24 @@
           "source": "41f431d4-4739-517d-bcff-dbfac9cde59d",
           "target": "cf1d8bc0-2f63-51e4-8c83-14c1052ee076",
           "kind": "consumed",
-          "on_impact_path": false
+          "on_impact_path": false,
+          "derived": false
         },
         {
           "id": "parent:cf1d8bc0-2f63-51e4-8c83-14c1052ee076->50c684b0-ca83-5b5b-a93f-da2056f6f3a9",
           "source": "cf1d8bc0-2f63-51e4-8c83-14c1052ee076",
           "target": "50c684b0-ca83-5b5b-a93f-da2056f6f3a9",
           "kind": "parent",
-          "on_impact_path": false
+          "on_impact_path": false,
+          "derived": false
         },
         {
           "id": "parent:cf1d8bc0-2f63-51e4-8c83-14c1052ee076->de52891b-6d0b-5f06-b3cb-1e76cd4e8200",
           "source": "cf1d8bc0-2f63-51e4-8c83-14c1052ee076",
           "target": "de52891b-6d0b-5f06-b3cb-1e76cd4e8200",
           "kind": "parent",
-          "on_impact_path": false
+          "on_impact_path": false,
+          "derived": false
         }
       ]
     },
@@ -1158,6 +1161,33 @@
           "estimated_cost_usd": 0.0,
           "tool_latency_ms": 40
         }
+      ]
+    },
+    "score": {
+      "run_id": "5096d4a2-a02e-5c5c-9c18-e0ee600e7db6",
+      "status": "failed",
+      "is_sandbox": true,
+      "fault_kinds": [
+        "tool_error"
+      ],
+      "claim_accuracy": null,
+      "grounding_rate": null,
+      "coverage": null,
+      "retrieval_recall": null,
+      "decision_correct": null,
+      "trace_integrity": 1.0,
+      "derived_links": 0,
+      "fault_detected": true,
+      "root_cause_correct": true,
+      "root_cause_confidence": "confirmed",
+      "duration_ms": 1040,
+      "llm_calls": 1,
+      "retries": 0,
+      "total_tokens": 500,
+      "quality_score": 100.0,
+      "passed": true,
+      "issues": [
+        "the run produced no answer"
       ]
     }
   }

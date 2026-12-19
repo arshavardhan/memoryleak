@@ -20,8 +20,11 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from agent_runtime import load_dataset
 from analytics import run_analytics
+from app_core import ground_truth
 from causal_analysis import analyze_run, build_graph
+from evaluation import score_run
 from ml_testing import RunResult, WorkflowHarness
 from replay import build_replay
 from shared.models import Dependency, Event, EventType, FaultKind, FaultSpec, Run
@@ -168,6 +171,9 @@ def main() -> int:
                 "graph": build_graph(events, deps, report).model_dump(mode="json"),
                 "replay": build_replay(run, events).model_dump(mode="json"),
                 "analytics": run_analytics(run, events, lambda _: None).model_dump(mode="json"),
+                "score": score_run(run, events, deps, report, ground_truth(load_dataset(), run.task)).model_dump(
+                    mode="json"
+                ),
             },
         }
         (OUT / f"{name}.json").write_text(json.dumps(fixture, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
