@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     API_PORT: int = Field(default=8000, gt=0, lt=65536)
     DEFAULT_PROJECT_ID: str = "demo"
     MAX_PAYLOAD_CHARS: int = Field(default=20000, ge=1000)
+    LLM_TIMEOUT_SECONDS: float = Field(default=60.0, gt=0, le=3600)  # ADR 0003: slow local models
 
     @field_validator("API_HOST")
     @classmethod

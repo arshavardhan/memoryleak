@@ -67,6 +67,14 @@ def build_server(container: Container) -> MCPServer:
         return _result(tools.search_memory(query, project_id, user_id))
 
     @server.tool(
+        description="Score a run: claim accuracy, grounding, coverage, decision, trace integrity, fault "
+        "detection and root-cause correctness, with a 0-100 quality score and pass/fail.",
+        annotations=READ_ONLY,
+    )
+    def score_run(run_id: str = "latest") -> CallToolResult:
+        return _result(tools.score_run(run_id))
+
+    @server.tool(
         description="Start the demo agent run in the background. With faults (e.g. kind 'memory_poison', "
         "target_agent 'research') it is a sandbox run. Returns the run id and dashboard link.",
         annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=False),

@@ -73,3 +73,16 @@ def test_settings_errors_are_reported(monkeypatch: pytest.MonkeyPatch, home: Pat
 def test_parse_fault() -> None:
     spec: Any = main.parse_fault("tool_error:research")
     assert (spec.kind.value, spec.target_agent) == ("tool_error", "research")
+
+
+def test_score_and_eval_commands(home: Path) -> None:
+    runner.invoke(main.app, ["init"])
+    runner.invoke(main.app, ["run-demo"])
+    s = runner.invoke(main.app, ["score", "latest"])
+    assert s.exit_code == 0 and s.output.startswith("PASS  100.0  healthy")
+    out = home / "report.json"
+    e = runner.invoke(main.app, ["eval", "--healthy", "2", "--fault-repeats", "1", "--json", str(out)])
+    assert e.exit_code == 0, e.output
+    assert "EVAL PASSED" in e.output and "fault detection     100%" in e.output and out.exists()
+    strict = runner.invoke(main.app, ["eval", "--healthy", "1", "--fault-repeats", "0", "--min-quality", "101"])
+    assert strict.exit_code == 2  # threshold must be 0-100 (validation)

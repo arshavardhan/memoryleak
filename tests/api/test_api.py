@@ -13,7 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from api import create_app
-from app_core import Container
+from app_core import VERSION, Container
 from ml_testing import POISON
 from shared.errors import Unauthorized
 
@@ -55,7 +55,7 @@ def test_health_needs_no_token_and_reports_state(client: TestClient) -> None:
         "memory_backend": "sqlite",
         "memory_fallback": False,
         "llm_configured": False,
-        "version": "0.1.0",
+        "version": VERSION,
     }
     assert (
         r.headers["x-content-type-options"] == "nosniff"
@@ -135,6 +135,9 @@ def test_every_route(client: TestClient, container: Container) -> None:
     assert replay["mode"] == "recorded" and len(replay["steps"]) == len(events)
     analytics = client.get(f"/api/runs/{run_id}/analytics", headers=AUTH).json()
     assert analytics["input_tokens"] == 840 and analytics["estimated_cost_usd"] is None
+    score = client.get(f"/api/runs/{run_id}/score", headers=AUTH).json()
+    assert score["fault_detected"] is True and score["root_cause_correct"] is True and score["passed"] is True
+    assert_error(client.get("/api/evals/latest", headers=AUTH), 404, "not_found")
     explain = client.get(f"/api/runs/{run_id}/explain", headers=AUTH).json()
     assert explain["root_cause"] == "memory_save scooter:volta-x1:range_km v1"
 

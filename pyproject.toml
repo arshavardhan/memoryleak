@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "memory-leak"
-version = "0.1.0"
+version = "0.2.0"
 description = "MEMORY LEAK: the black box for AI agents. Record, explain and replay multi-agent LangGraph runs, locally."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -35,7 +35,8 @@ memoryleak = "cli.main:app"
 where = ["packages", "apps"]
 include = [
     "shared*", "event_store*", "observability*", "memoryleak*", "app_core*", "mcp_server*", "cli*",
-    "agent_runtime*", "memory*", "failure_injection*", "causal_analysis*", "replay*", "analytics*", "api*",
+    "agent_runtime*", "memory*", "failure_injection*", "causal_analysis*", "replay*", "analytics*", "evaluation*",
+    "api*",
 ]
 exclude = ["*.tests", "*.tests.*"]
 
@@ -63,7 +64,8 @@ ignore = ["RUF001", "RUF002", "RUF003", "UP017", "UP042"]  # UP042: the contract
 [tool.ruff.lint.isort]
 known-first-party = [
     "shared", "event_store", "observability", "memoryleak", "app_core", "mcp_server", "cli", "api",
-    "agent_runtime", "memory", "failure_injection", "causal_analysis", "replay", "analytics", "ml_testing", "ml_fixtures",
+    "agent_runtime", "memory", "failure_injection", "causal_analysis", "replay", "analytics", "evaluation", "ml_testing",
+    "ml_fixtures",
 ]
 
 # ----------------------------------------------------------------------- mypy

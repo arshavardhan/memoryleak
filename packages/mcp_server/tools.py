@@ -190,6 +190,34 @@ class McpTools:
 
         return self._safe(go)
 
+    def score_run(self, run_id: str = "latest") -> ToolOutput:
+        def go() -> ToolOutput:
+            s = self.c.evaluation_service.score(self._run_id(run_id))
+
+            def pct(v: float | None) -> str:
+                return "n/a" if v is None else f"{v:.0%}"
+
+            lines = [
+                f"Run {s.run_id}: {s.status.value} · quality score {s.quality_score:.1f}/100 · "
+                f"{'PASS' if s.passed else 'FAIL'}",
+                f"claim accuracy {pct(s.claim_accuracy)} · grounding {pct(s.grounding_rate)} · coverage "
+                f"{pct(s.coverage)} · retrieval recall {pct(s.retrieval_recall)} · decision "
+                f"{'n/a' if s.decision_correct is None else ('correct' if s.decision_correct else 'wrong')}",
+                f"trace integrity {pct(s.trace_integrity)} ({s.derived_links} derived link(s))",
+            ]
+            if s.fault_kinds:
+                lines.append(
+                    f"faults {', '.join(s.fault_kinds)}: detected {s.fault_detected}, root cause correct "
+                    f"{s.root_cause_correct} ({s.root_cause_confidence})"
+                )
+            if s.issues:
+                lines.append("Issues:\n" + recorded("\n".join(f"- {i}" for i in s.issues)))
+            return ToolOutput(
+                "\n".join(lines), {"score": s.model_dump(mode="json"), "recorded_notice": RECORDED_NOTICE}
+            )
+
+        return self._safe(go)
+
     def run_demo(self, task: str | None = None, faults: list[FaultSpec] | None = None) -> ToolOutput:
         def go() -> ToolOutput:
             run_id = self.c.run_service.start(task, faults or [])

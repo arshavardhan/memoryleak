@@ -41,6 +41,7 @@ class OpenAIEmbeddingProvider:
             settings.EMBEDDING_DIMENSIONS,
             base_url=settings.LLM_BASE_URL,
             api_key=settings.api_key,
+            timeout_s=settings.LLM_TIMEOUT_SECONDS,
         )
 
     @property

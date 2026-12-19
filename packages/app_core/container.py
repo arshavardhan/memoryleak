@@ -9,6 +9,7 @@ from sqlalchemy import Engine, text
 import observability
 from agent_runtime import OpenAICompatibleChatModel, RuntimeDeps, load_dataset, run_workflow
 from analytics import run_analytics
+from app_core.evaluation_service import EvaluationService
 from app_core.models import Health
 from app_core.services import MemoryQueryService, QueryService, RunService
 from app_core.version import VERSION
@@ -42,6 +43,7 @@ class Container:
     run_service: RunService
     query_service: QueryService
     memory_query_service: MemoryQueryService
+    evaluation_service: EvaluationService
     _closed: bool = field(default=False, repr=False)
 
     def health(self) -> Health:
@@ -122,4 +124,5 @@ def build_container(
         run_service=run_service,
         query_service=query_service,
         memory_query_service=MemoryQueryService(memory, check_scope),
+        evaluation_service=EvaluationService(runs, events, run_service, load_dataset, settings),
     )

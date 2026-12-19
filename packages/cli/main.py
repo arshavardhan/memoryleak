@@ -9,7 +9,7 @@ from uuid import UUID
 
 import typer
 
-from app_core import Container, build_container, doctor, initialize, read_token
+from app_core import Container, RunScore, Thresholds, build_container, doctor, initialize, read_token
 from shared import MemoryLeakError, Settings
 from shared.models import FaultSpec
 
@@ -129,6 +129,93 @@ def explain(run_id: Annotated[str, typer.Argument(help="Run id, or 'latest'")]) 
         raise _fail(exc) from exc
     finally:
         container.close()
+
+
+def _pct(v: float | None) -> str:
+    return "  n/a" if v is None else f"{v:5.0%}"
+
+
+def _score_line(s: RunScore) -> str:
+    kind = ",".join(s.fault_kinds) or "healthy"
+    if s.fault_kinds:
+        detail = f"detected={s.fault_detected} root_cause={s.root_cause_correct} ({s.root_cause_confidence})"
+    else:
+        detail = (
+            f"acc={_pct(s.claim_accuracy)} ground={_pct(s.grounding_rate)} cover={_pct(s.coverage)} "
+            f"decision={s.decision_correct}"
+        )
+    secs = "n/a" if s.duration_ms is None else f"{s.duration_ms / 1000:.1f}s"
+    verdict = "PASS" if s.passed else "FAIL"
+    return f"{verdict} {s.quality_score:6.1f}  {kind:<20} {detail}  trace={_pct(s.trace_integrity)} {secs}"
+
+
+@app.command()
+def score(run_id: Annotated[str, typer.Argument(help="Run id, or 'latest'")] = "latest") -> None:
+    """Score one run: accuracy, grounding, coverage, decision, trace integrity, fault handling."""
+    container = _container()
+    try:
+        rid = container.query_service.latest_run_id() if run_id == "latest" else UUID(run_id)
+        s = container.evaluation_service.score(rid)
+        typer.echo(_score_line(s))
+        for issue in s.issues:
+            typer.echo(f"  - {issue}")
+    except (MemoryLeakError, ValueError) as exc:
+        raise _fail(exc) from exc
+    finally:
+        container.close()
+
+
+@app.command("eval")
+def evaluate(
+    healthy: Annotated[int, typer.Option(min=0, max=50, help="Normal runs to score.")] = 5,
+    fault_repeats: Annotated[int, typer.Option(min=0, max=20, help="Runs per fault kind (all five kinds).")] = 1,
+    min_quality: Annotated[float, typer.Option(min=0, max=100, help="Pass threshold for mean quality score.")] = 90.0,
+    json_out: Annotated[str | None, typer.Option("--json", help="Also write the report to this file.")] = None,
+) -> None:
+    """Benchmark the agents end to end and fail (exit 1) if any threshold is missed."""
+    from pathlib import Path
+
+    container = _container()
+    try:
+        s = container.settings
+        typer.echo(f"Evaluating {healthy} healthy run(s) + {fault_repeats}x5 fault runs on {s.CHAT_MODEL} ...")
+        report = container.evaluation_service.benchmark(
+            healthy_runs=healthy,
+            fault_repeats=fault_repeats,
+            thresholds=Thresholds(min_quality_score=min_quality),
+            on_run=lambda r: typer.echo(_score_line(r)),
+        )
+    except MemoryLeakError as exc:
+        raise _fail(exc) from exc
+    finally:
+        container.close()
+    m = report.summary
+
+    def num(v: float | None, fmt: str) -> str:
+        return "n/a" if v is None else format(v, fmt)
+
+    typer.echo("")
+    typer.echo(
+        f"healthy pass rate   {num(m.healthy_pass_rate, '.0%')}   mean quality {num(m.mean_quality_score, '.1f')}"
+    )
+    typer.echo(
+        f"claim accuracy      {num(m.mean_claim_accuracy, '.0%')}   grounding {num(m.mean_grounding_rate, '.0%')}   "
+        f"decision accuracy {num(m.decision_accuracy, '.0%')}"
+    )
+    typer.echo(
+        f"fault detection     {num(m.detection_rate, '.0%')}   root-cause accuracy {num(m.root_cause_accuracy, '.0%')}"
+    )
+    typer.echo(
+        f"trace integrity     {num(m.mean_trace_integrity, '.0%')}   latency p50/p95 {m.latency_p50_ms}/"
+        f"{m.latency_p95_ms} ms   tokens/run {num(m.mean_tokens_per_run, '.0f')}   retries {m.total_retries}"
+    )
+    if json_out:
+        Path(json_out).write_text(report.model_dump_json(indent=2), encoding="utf-8")
+    if m.passed:
+        typer.secho("EVAL PASSED", fg="green")
+    else:
+        typer.secho("EVAL FAILED: " + "; ".join(m.failures), fg="red")
+        raise typer.Exit(1)
 
 
 @app.command("doctor")

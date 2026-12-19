@@ -19,7 +19,18 @@ from starlette.websockets import WebSocketDisconnect, WebSocketState
 
 from api.schemas import ErrorResponse, FlagRequest, InjectFailureRequest, MemorySearchRequest, StartRunRequest
 from api.security import ApiGuard, HostGuard
-from app_core import Container, Explanation, Health, RunCreated, RunDetail, RunSummary, read_token, token_matches
+from app_core import (
+    Container,
+    EvalReport,
+    Explanation,
+    Health,
+    RunCreated,
+    RunDetail,
+    RunScore,
+    RunSummary,
+    read_token,
+    token_matches,
+)
 from app_core.setup import WEB_DIST
 from shared.errors import (
     MemoryLeakError,
@@ -155,6 +166,14 @@ def create_app(container: Container, *, token: str | None = None, web_dist: Path
     @app.get("/api/runs/{run_id}/explain", response_model=Explanation, responses=ERRORS, tags=["analysis"])
     async def explain(run_id: UUID) -> Explanation:
         return await call(queries.explain_failure, run_id)
+
+    @app.get("/api/runs/{run_id}/score", response_model=RunScore, responses=ERRORS, tags=["evaluation"])
+    async def score(run_id: UUID) -> RunScore:
+        return await call(container.evaluation_service.score, run_id)
+
+    @app.get("/api/evals/latest", response_model=EvalReport, responses=ERRORS, tags=["evaluation"])
+    async def latest_eval() -> EvalReport:
+        return await call(container.evaluation_service.latest_report)
 
     @app.post(
         "/api/runs/{run_id}/inject-failure",

@@ -95,9 +95,25 @@ def test_server_registers_typed_tools(container: Container) -> None:
 
     tools, result = asyncio.run(go())
     names = {t.name for t in tools}
-    assert names == {"list_runs", "get_run", "explain_failure", "get_event", "get_replay", "search_memory", "run_demo"}
+    assert names == {
+        "list_runs",
+        "get_run",
+        "explain_failure",
+        "get_event",
+        "get_replay",
+        "search_memory",
+        "run_demo",
+        "score_run",
+    }
     assert all(t.description for t in tools)
     run_demo = next(t for t in tools if t.name == "run_demo")
     assert "faults" in run_demo.input_schema["properties"]
     assert result.structured_content["is_sandbox"] is True and not result.is_error
     container.run_service.wait(UUID(result.structured_content["run_id"]), 30)
+
+
+def test_score_run_tool(container: Container) -> None:
+    run_id = finished(container, [FAULT])
+    out = McpTools(container).score_run(str(run_id))
+    assert "PASS" in out.text and "detected True" in out.text and RECORDED_OPEN in out.text
+    assert out.data["score"]["root_cause_correct"] is True

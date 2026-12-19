@@ -9,6 +9,7 @@ root_packages =
     causal_analysis
     replay
     analytics
+    evaluation
     app_core
     api
     mcp_server
@@ -22,7 +23,7 @@ type = layers
 layers =
     api : mcp_server : cli : memoryleak
     app_core
-    agent_runtime : memory : failure_injection : causal_analysis : replay : analytics
+    agent_runtime : memory : failure_injection : causal_analysis : replay : analytics : evaluation
     observability | event_store
     shared
 
@@ -43,6 +44,7 @@ forbidden_modules =
     causal_analysis
     replay
     analytics
+    evaluation
     sqlalchemy
     langgraph
     openai
@@ -54,6 +56,7 @@ source_modules =
     causal_analysis
     replay
     analytics
+    evaluation
 forbidden_modules =
     observability
     event_store
@@ -81,6 +84,7 @@ forbidden_modules =
     causal_analysis
     replay
     analytics
+    evaluation
     app_core
     api
     mcp_server
