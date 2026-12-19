@@ -1,5 +1,7 @@
 """MemoryRepository on the shared SQLite file (sqlite-vec + FTS5).
 
+Writes use `write_transaction` (BEGIN IMMEDIATE) on the one engine the backend injects.
+
 Every query filters by scope in SQL: the vec0 `scope_key` partition key, and WHERE clauses on
 `project_id`/`user_id`/`scope_key` elsewhere. All SQL is parameterised.
 """
@@ -14,6 +16,7 @@ from uuid import UUID, uuid4
 import sqlite_vec
 from sqlalchemy import Connection, Engine, text
 
+from event_store.engine import write_transaction
 from memory.ranking import tokenize
 from memory.scope import scope_key
 from shared.models import FactVersion, MemoryActivity, Scope, VersionMeta
@@ -77,7 +80,7 @@ class SqliteMemoryRepository:
             raise ValueError(f"embedding has {len(embedding)} dimensions, table expects {self._dimensions}")
         params = _scope_params(scope)
         now = _now()
-        with self._engine.begin() as c:
+        with write_transaction(self._engine) as c:
             row = c.execute(
                 text(
                     "SELECT id, active_version_id FROM memory_facts "
@@ -174,7 +177,7 @@ class SqliteMemoryRepository:
         return _row_to_version(stored)
 
     def log_activity(self, activity: MemoryActivity) -> None:
-        with self._engine.begin() as c:
+        with write_transaction(self._engine) as c:
             self._insert_activity(c, activity)
 
     @staticmethod

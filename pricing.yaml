@@ -1,0 +1,12 @@
+# Model prices in USD per 1M tokens. Empty by default: MEMORY LEAK never guesses a price.
+# Fill in by hand from the provider's pricing page, with the date you read it, then run
+#   memoryleak init        (or: python scripts/seed_pricing.py)
+# Keys must be the exact model name the provider returns (e.g. "gpt-4o-mini-2024-07-18").
+# An entry with any empty value is ignored.
+models:
+  gpt-4o-mini:
+    input_usd_per_1m:
+    output_usd_per_1m:
+    version:            # e.g. "openai-pricing-2026-12-19"
+    effective_date:     # e.g. "2026-12-19"
+    source_url:         # the pricing page you copied from
