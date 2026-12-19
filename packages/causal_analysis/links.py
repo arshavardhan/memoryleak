@@ -1,5 +1,10 @@
-"""Index of recorded links. Every relation here comes from a recorded `Dependency`; nothing is inferred
-except agent containment (a step and its agent's `agent_completed` share a recorded parent)."""
+"""Index of links between a run's events.
+
+Relations come from recorded `Dependency` rows, plus two that are read off recorded data, never guessed:
+- agent containment: a step and its agent's `agent_completed` share a recorded parent;
+- derived memory links: a `memory_search` whose recorded results list a version written by a
+  `memory_save` in this run consumed that save, even if the search failed to record the link.
+  These are kept in `derived` so reports can say so."""
 
 from __future__ import annotations
 
@@ -17,6 +22,7 @@ class LinkIndex:
         self.children: dict[UUID, list[UUID]] = defaultdict(list)
         self.producers: dict[UUID, list[UUID]] = defaultdict(list)
         self.consumers: dict[UUID, list[UUID]] = defaultdict(list)
+        self.derived: set[tuple[UUID, UUID]] = set()  # (consumer, producer)
         for d in deps:
             if d.event_id not in self.events or d.depends_on_event_id not in self.events:
                 continue  # a link to an unknown event is ignored, never repaired
@@ -26,6 +32,23 @@ class LinkIndex:
             else:
                 self.producers[d.event_id].append(d.depends_on_event_id)
                 self.consumers[d.depends_on_event_id].append(d.event_id)
+        self._derive_memory_links(events)
+
+    def _derive_memory_links(self, events: list[Event]) -> None:
+        writer: dict[str, UUID] = {}
+        for e in sorted(events, key=lambda x: x.sequence or 0):
+            out = e.output_payload or {}
+            if e.event_type is EventType.MEMORY_SAVE and out.get("version_id") and not e.metadata.get("unchanged"):
+                writer[str(out["version_id"])] = e.event_id
+        for e in events:
+            if e.event_type is not EventType.MEMORY_SEARCH:
+                continue
+            for result in (e.output_payload or {}).get("results") or []:
+                producer = writer.get(str(result.get("version_id"))) if isinstance(result, dict) else None
+                if producer is not None and producer not in self.producers[e.event_id]:
+                    self.producers[e.event_id].append(producer)
+                    self.consumers[producer].append(e.event_id)
+                    self.derived.add((e.event_id, producer))
 
     def seq(self, event_id: UUID) -> int:
         return self.events[event_id].sequence or 0

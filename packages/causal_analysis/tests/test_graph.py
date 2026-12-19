@@ -49,6 +49,9 @@ def test_every_edge_comes_from_a_recorded_dependency() -> None:
         for d in f.deps:
             owner_pairs.add((owner(d.depends_on_event_id), owner(d.event_id), d.kind))
         for edge in g.edges:
+            if edge.derived:  # read off recorded search results; only where a link was not recorded
+                assert name == "missing_link" and edge.id.startswith("derived:"), (name, edge.id)
+                continue
             assert (edge.source, edge.target, edge.kind) in owner_pairs, (name, edge.id)
 
 
@@ -64,11 +67,13 @@ def test_poison_graph_marks_root_and_impact_path() -> None:
     assert [n.kind for n in g.nodes].count("fault") == 1
 
 
-def test_missing_link_produces_no_save_to_search_edge() -> None:
+def test_missing_link_is_shown_as_derived_never_as_recorded() -> None:
     g = graph("missing_link")
     (root,) = [n for n in g.nodes if n.is_root_cause]
     searches = {n.id for n in g.nodes if n.kind == "memory_search"}
-    assert not [e for e in g.edges if e.source == root.id and e.target in searches]
+    to_search = [e for e in g.edges if e.source == root.id and e.target in searches]
+    assert to_search and all(e.derived and e.id.startswith("derived:") for e in to_search)
+    assert any(e.on_impact_path for e in to_search)
     # whereas the intact run does have that edge
     intact = graph("memory_poison")
     (iroot,) = [n for n in intact.nodes if n.is_root_cause]

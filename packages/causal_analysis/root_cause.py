@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from itertools import pairwise
 from typing import Literal
 
 from causal_analysis.labels import describe, label, value_part
@@ -128,6 +129,12 @@ def analyze_run(run: Run, events: list[Event], deps: list[Dependency]) -> RootCa
     evidence.extend(_fault_evidence(e) for e in events if e.event_type is EventType.INJECTED_FAULT)
     if len(path) > 1:
         evidence.append("impact path: " + " → ".join(describe(idx.events[p]) for p in path))
+    for producer, consumer in pairwise(path):
+        if (consumer, producer) in idx.derived:
+            evidence.append(
+                f"link {describe(idx.events[producer])} → {describe(idx.events[consumer])} was not recorded by the "
+                "search; it is derived from the search's recorded results (version written by that save)"
+            )
     evidence.extend(_terminal_evidence(terminal))
 
     if root_id == terminal.event_id:

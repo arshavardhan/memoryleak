@@ -91,16 +91,23 @@ def test_each_fault_kind_is_found_and_confirmed(name: str, root_type: EventType,
     assert path[0] == root
 
 
-def test_missing_link_is_not_invented() -> None:
-    root, path, _, confidence = _root("missing_link")
+def test_missing_link_is_derived_from_recorded_results_and_labelled() -> None:
+    root, path, evidence, confidence = _root("missing_link")
     assert (root.event_type, confidence) == (E.MEMORY_SAVE, "confirmed")
-    # the search→save link was not recorded, so the path must not use it
-    assert E.MEMORY_SEARCH not in [e.event_type for e in path]
-    assert [(e.event_type, e.agent_name) for e in path][:3] == [
-        (E.MEMORY_SAVE, "research"),
-        (E.AGENT_COMPLETED, "research"),
-        (E.AGENT_STARTED, "analysis"),
+    # the search did not record the link; its recorded results still name the poisoned version
+    assert [e.event_type for e in path] == [
+        E.MEMORY_SAVE,
+        E.MEMORY_SEARCH,
+        E.AGENT_COMPLETED,
+        E.AGENT_STARTED,
+        E.VALIDATION_RESULT,
     ]
+    assert any("was not recorded by the search; it is derived" in line for line in evidence)
+
+
+def test_no_derived_links_when_everything_was_recorded() -> None:
+    _, _, evidence, _ = _root("memory_poison")
+    assert not any("derived" in line for line in evidence)
 
 
 def test_unmarked_wrong_fact_falls_back_to_suspected_save() -> None:

@@ -215,6 +215,7 @@ class GraphEdge(BaseModel):
     target: str
     kind: Literal["parent", "consumed"]
     on_impact_path: bool
+    derived: bool = False  # ADR 0003: read off recorded search results, not a recorded dependency
 
 
 class RunGraph(BaseModel):

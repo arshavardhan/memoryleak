@@ -8,6 +8,7 @@ from typing import Literal
 from uuid import UUID
 
 from causal_analysis.labels import label
+from causal_analysis.links import LinkIndex
 from shared.models import (
     Dependency,
     Event,
@@ -115,6 +116,19 @@ def build_graph(events: list[Event], deps: list[Dependency], report: RootCauseRe
                 kind=d.kind,
                 on_impact_path=(src, tgt) in path_pairs,
             ),
+        )
+    for consumer, producer in LinkIndex(events, deps).derived:
+        src, tgt = owner(producer), owner(consumer)
+        if src is None or tgt is None or src == tgt or f"consumed:{src}->{tgt}" in edges:
+            continue
+        edge_id = f"derived:{src}->{tgt}"
+        edges[edge_id] = GraphEdge(
+            id=edge_id,
+            source=str(src),
+            target=str(tgt),
+            kind="consumed",
+            on_impact_path=(src, tgt) in path_pairs,
+            derived=True,
         )
     seq = {n.id: n.sequence for n in nodes}
     return RunGraph(nodes=nodes, edges=sorted(edges.values(), key=lambda g: (seq[g.source], seq[g.target], g.kind)))
