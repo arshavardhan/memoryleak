@@ -13,8 +13,8 @@ memoryleak init           # home (700), local token (600), database, migrations
 memoryleak serve          # API + dashboard; prints http://127.0.0.1:8000/#token=…
 ```
 
-Set `LLM_API_KEY` (or `LLM_BASE_URL=http://localhost:11434/v1` for Ollama) in `.env` first; see
-`.env.example`. Then run the demo from another terminal, or from the dashboard:
+Set `LLM_API_KEY` in `.env` first (see `.env.example`), or run fully offline with Ollama:
+`bash scripts/setup_ollama.sh` (pinned versions and every setting: [docs/ollama.md](docs/ollama.md)). Then run the demo from another terminal, or from the dashboard:
 
 ```bash
 memoryleak run-demo                                  # healthy run
@@ -29,7 +29,7 @@ until it is built, `/` shows a short notice and the API reference is at `/api/do
 ## Docs
 
 [Contract](docs/contracts.md) · [HLD](docs/design/hld.md) · [LLD](docs/design/lld.md) ·
-[ADRs](docs/adr) · [REST/WebSocket API](docs/api.md) · [MCP](docs/mcp.md) ·
+[ADRs](docs/adr) · [REST/WebSocket API](docs/api.md) · [MCP](docs/mcp.md) · [Ollama](docs/ollama.md) ·
 [AI agents section](docs/agents/README.md) · [Demo script](docs/agents/demo-script.md) ·
 [Roadmap](docs/roadmap.md)
 
