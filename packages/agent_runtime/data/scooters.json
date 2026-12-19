@@ -1,0 +1,45 @@
+{
+  "dataset": "memory-leak-demo-scooters",
+  "version": "1.0",
+  "notice": "Fictional brands and figures, invented for the MEMORY LEAK demo. Not real products.",
+  "default_task": "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?",
+  "default_budget_inr": 150000,
+  "scooters": [
+    {
+      "name": "Volta X1",
+      "price_inr": 129999,
+      "range_km": 115,
+      "top_speed_kmph": 80,
+      "charging_hours": 5,
+      "service_centres_bengaluru": 22,
+      "source": "fictional-dataset:volta-x1"
+    },
+    {
+      "name": "Zippa City",
+      "price_inr": 99000,
+      "range_km": 70,
+      "top_speed_kmph": 60,
+      "charging_hours": 6.5,
+      "service_centres_bengaluru": 6,
+      "source": "fictional-dataset:zippa-city"
+    },
+    {
+      "name": "Kaveri E2",
+      "price_inr": 164999,
+      "range_km": 140,
+      "top_speed_kmph": 90,
+      "charging_hours": 4.5,
+      "service_centres_bengaluru": 15,
+      "source": "fictional-dataset:kaveri-e2"
+    },
+    {
+      "name": "Ampro Lite",
+      "price_inr": 119000,
+      "range_km": 85,
+      "top_speed_kmph": 55,
+      "charging_hours": 7,
+      "service_centres_bengaluru": 3,
+      "source": "fictional-dataset:ampro-lite"
+    }
+  ]
+}
