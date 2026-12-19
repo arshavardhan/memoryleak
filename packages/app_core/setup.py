@@ -119,6 +119,29 @@ def doctor(settings: Settings) -> list[Check]:
             else "Set LLM_API_KEY in .env, or LLM_BASE_URL=http://localhost:11434/v1 for Ollama.",
         )
     )
+    if settings.llm_configured:
+        from agent_runtime.resilience import ModelPreflight
+
+        probe = ModelPreflight(
+            settings.LLM_BASE_URL,
+            settings.api_key,
+            settings.CHAT_MODEL,
+            settings.EMBEDDING_MODEL,
+            fallback_model=settings.FALLBACK_CHAT_MODEL,
+        )
+        try:
+            probe()
+            checks.append(
+                Check(
+                    name="model server",
+                    ok=True,
+                    detail="; ".join(probe.warnings) or f"{probe.base_url}: models available",
+                )
+            )
+        except Exception as exc:
+            checks.append(
+                Check(name="model server", ok=False, detail=str(exc), fix="Start the model server and pull the models.")
+            )
     built = (WEB_DIST / "index.html").exists()
     checks.append(
         Check(

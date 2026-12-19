@@ -36,6 +36,12 @@
     "status": "failed"
   },
   {
+    "name": "prompt_injection",
+    "file": "prompt_injection.json",
+    "description": "Sandbox run: instruction text planted in the range fact; the input guardrail keeps it from the model and the analysis gate halts the run without a retry.",
+    "status": "failed"
+  },
+  {
     "name": "missing_link",
     "file": "missing_link.json",
     "description": "memory_poison with the search→save consumed links missing: no edge may be invented between them.",

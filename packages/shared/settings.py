@@ -30,6 +30,13 @@ class Settings(BaseSettings):
     LLM_TIMEOUT_SECONDS: float = Field(default=60.0, gt=0, le=3600)  # ADR 0003: slow local models
     AGENT_MAX_ATTEMPTS: int = Field(default=2, ge=1, le=5)  # ADR 0004: attempts per gated step
     AGENT_MAX_CONCURRENCY: int = Field(default=4, ge=1, le=32)  # ADR 0004: parallel research workers
+    # ADR 0005: per-run limits, fallback model, guardrails, preflight
+    RUN_DEADLINE_SECONDS: float = Field(default=1800.0, gt=0, le=86400)
+    RUN_MAX_LLM_CALLS: int = Field(default=12, ge=1, le=200)
+    RUN_MAX_TOKENS: int = Field(default=120_000, ge=1000, le=10_000_000)
+    FALLBACK_CHAT_MODEL: str | None = None  # e.g. qwen2.5:3b when CHAT_MODEL is qwen2.5:7b
+    GUARDRAILS_ENABLED: bool = True
+    PREFLIGHT_CHECK: bool = True
 
     @field_validator("API_HOST")
     @classmethod

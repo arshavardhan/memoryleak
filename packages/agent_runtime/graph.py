@@ -31,6 +31,7 @@ from agent_runtime.nodes import (
     ResearchWorker,
     ValidatorNode,
 )
+from agent_runtime.resilience import RunGuard
 from agent_runtime.tools import make_search_products
 from failure_injection import FaultPlan
 from shared.models import EventType, Scope
@@ -51,6 +52,7 @@ class WorkflowState(TypedDict, total=False):
     facts: list[str]
     retrieved: dict[str, str]
     memory_warnings: list[dict[str, Any]]
+    guard_blocked: list[dict[str, Any]]
     report: dict[str, Any] | None
     attempts: Annotated[dict[str, int], merge_dicts]
     gates: Annotated[dict[str, dict[str, Any]], merge_dicts]
@@ -71,6 +73,8 @@ class WorkerState(TypedDict, total=False):
 
 Node = Callable[[Mapping[str, Any]], dict[str, Any]]
 
+ANALYSIS_GATE_READS = ("report", "retrieved", "guard_blocked", "step_errors")
+
 # (node, agent, step, counts an attempt, fields it reads, fields it writes, merged fields)
 NODES: tuple[tuple[str, str, str | None, bool, tuple[str, ...], tuple[str, ...], dict[str, str]], ...] = (
     ("planner", "planner", "planner", True, ("task", "feedback"), ("plan",), {}),
@@ -80,7 +84,7 @@ NODES: tuple[tuple[str, str, str | None, bool, tuple[str, ...], tuple[str, ...],
     ("research_join", "research", "research", False, ("research_results",), ("facts",), {}),
     ("research_gate", "research_gate", "research", False, ("products", "facts"), (), {}),
     ("analysis", "analysis", "analysis", True, ("task", "facts", "feedback"), ("report",), {}),
-    ("analysis_gate", "analysis_gate", "analysis", False, ("report", "retrieved", "step_errors"), (), {}),
+    ("analysis_gate", "analysis_gate", "analysis", False, ANALYSIS_GATE_READS, (), {}),
     ("approval", "approval", None, False, ("report", "gates"), ("approval",), {}),
     ("validator", "validator", None, False, ("task", "report"), ("validation",), {}),
 )
@@ -88,6 +92,19 @@ _DICT_MERGES = {"gates": "merge", "feedback": "merge", "step_errors": "merge"}
 
 # Kept for callers that list the agents in order.
 AGENTS = tuple((n, reads, writes) for n, a, _, _, reads, writes, _ in NODES if n == a)
+
+
+def _guarded(name: str, node: Node, guard: RunGuard | None) -> Node:
+    """Check the run's limits and cancel flag before the node does any work."""
+    if guard is None:
+        return node
+
+    def run(state: Mapping[str, Any]) -> dict[str, Any]:
+        guard.check(f"node {name}")
+        return node(state)
+
+    run.__name__ = f"{name}_guarded"
+    return run
 
 
 def _with_state_faults(agent: str, node: Node, plan: FaultPlan) -> Node:
@@ -161,6 +178,8 @@ def build_graph(
     max_attempts: int = DEFAULT_MAX_ATTEMPTS,
     require_approval: bool = False,
     checkpointer: Any = None,
+    guard: RunGuard | None = None,
+    guardrails: bool = True,
 ) -> Any:
     if max_attempts < 1:
         raise ValueError("max_attempts must be at least 1")
@@ -171,7 +190,7 @@ def build_graph(
         "research_worker": ResearchWorker(memory, scope, plan),
         "research_join": ResearchJoin(),
         "research_gate": ResearchGate("research", max_attempts),
-        "analysis": AnalysisNode(chat, memory, scope, dataset, plan),
+        "analysis": AnalysisNode(chat, memory, scope, dataset, plan, guardrails=guardrails),
         "analysis_gate": AnalysisGate("analysis", max_attempts, dataset.budget_for),
         "approval": Approval(),
         "validator": ValidatorNode(dataset, plan),
@@ -183,7 +202,7 @@ def build_graph(
         merge = {**merges, **_DICT_MERGES}
         traced = observability.traced_node(
             agent, reads=reads, writes=writes, node_name=name, step=step, counts_attempt=counts, merge=merge
-        )(_with_state_faults(agent, impl[name], plan))
+        )(_with_state_faults(agent, _guarded(name, impl[name], guard), plan))
         if name == "research_worker":
             graph.add_node(name, traced, input_schema=WorkerState)
         else:

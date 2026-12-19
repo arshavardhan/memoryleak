@@ -101,6 +101,7 @@ class FaultKind(str, Enum):
     CORRUPT_STATE = "corrupt_state"
     VALIDATION_FAILURE = "validation_failure"
     MEMORY_POISON = "memory_poison"
+    PROMPT_INJECTION = "prompt_injection"  # ADR 0005: instruction text planted in a fact
 
 
 AgentName = Literal["planner", "research", "analysis", "validator"]
@@ -194,6 +195,8 @@ class Run(BaseModel):
     root_cause: RootCauseReport | None = None
     require_approval: bool = False  # ADR 0004: pause before the validator for a person to decide
     awaiting_approval: bool = False  # ADR 0004: paused (status stays "running") until approve/reject
+    cancel_requested: bool = False  # ADR 0005: a person asked to stop it
+    heartbeat_at: datetime | None = None  # ADR 0005: last sign of life from the process running it
 
 
 class GraphNode(BaseModel):

@@ -19,6 +19,7 @@ from agent_runtime.dataset import (
     format_value,
     parse_fact_key,
 )
+from agent_runtime.guardrails import MAX_FACT_CHARS, redact_secrets, scan_fact
 from agent_runtime.prompts import load_prompt
 from agent_runtime.schemas import Plan, Recommendation
 from agent_runtime.tools import SearchProducts
@@ -114,12 +115,22 @@ class ResearchJoin:
 class AnalysisNode:
     agent = "analysis"
 
-    def __init__(self, chat: ChatModel, memory: MemoryService, scope: Scope, dataset: Dataset, plan: FaultPlan) -> None:
+    def __init__(
+        self,
+        chat: ChatModel,
+        memory: MemoryService,
+        scope: Scope,
+        dataset: Dataset,
+        plan: FaultPlan,
+        *,
+        guardrails: bool = True,
+    ) -> None:
         self._chat = chat
         self._memory = memory
         self._scope = scope
         self._dataset = dataset
         self._plan = plan
+        self._guardrails = guardrails
 
     def __call__(self, state: Mapping[str, Any]) -> dict[str, Any]:
         facts = state.get("facts")
@@ -128,6 +139,7 @@ class AnalysisNode:
         slugs = list(dict.fromkeys(p[0] for k in facts if (p := parse_fact_key(k)) is not None))
 
         retrieved: dict[str, str] = {}
+        found_by: dict[str, Any] = {}
         warnings: list[dict[str, Any]] = []
         search_ids = []
         # Only the facts research saved for this task, never a stale or unrelated key.
@@ -136,15 +148,19 @@ class AnalysisNode:
         ]}  # fmt: skip
         queries = [(slug.replace("-", " "), len(FACT_FIELDS) + 3) for slug in slugs] + [(state["task"], 5)]
         for query, limit in queries:
-            for hit in self._memory.search(self._scope, query, limit=limit, filter=only_current):
+            hits = self._memory.search(self._scope, query, limit=limit, filter=only_current)
+            search_id = observability.last_event_id(EventType.MEMORY_SEARCH)
+            for hit in hits:
                 if hit.fact.fact_key in retrieved:
                     continue
                 retrieved[hit.fact.fact_key] = hit.fact.content
+                found_by[hit.fact.fact_key] = search_id
                 if drift := hit.fact.metadata.get("diverges_from_baseline"):
                     warnings.append({"fact_key": hit.fact.fact_key, "value": hit.fact.content,
                                      "baseline_value": drift.get("content")})  # fmt: skip
-            search_ids.append(observability.last_event_id(EventType.MEMORY_SEARCH))
+            search_ids.append(search_id)
         observability.note_consumed(search_ids)
+        blocked = self._input_guard(retrieved, found_by) if self._guardrails else []
 
         budget = self._dataset.budget_for(state["task"])
         payload: dict[str, Any] = {
@@ -159,7 +175,7 @@ class AnalysisNode:
             {"role": "system", "content": load_prompt("analysis")},
             {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
         ]
-        base = {"retrieved": retrieved, "memory_warnings": warnings}
+        base = {"retrieved": retrieved, "memory_warnings": warnings, "guard_blocked": blocked}
         try:
             result, _, _ = self._chat.complete_json(messages, Recommendation)
         except SchemaInvalidError as exc:
@@ -170,7 +186,38 @@ class AnalysisNode:
             "considered_scooters": slugs,
             "budget_inr": budget,
         }
+        if self._guardrails:
+            output["summary"] = self._output_guard(str(output.get("summary") or ""))
         return {**base, "report": self._plan.transform_output(self.agent, output), "step_errors": {self.agent: None}}
+
+    @staticmethod
+    def _input_guard(retrieved: dict[str, str], found_by: Mapping[str, Any]) -> list[dict[str, Any]]:
+        """Keep facts that do not look like facts (or carry instructions) out of the prompt."""
+        blocked: list[dict[str, Any]] = []
+        for key in sorted(retrieved):
+            findings = scan_fact(key, retrieved[key])
+            if findings:
+                blocked.append({"fact_key": key, "content": retrieved[key][:MAX_FACT_CHARS],
+                                "rules": [f.rule for f in findings]})  # fmt: skip
+        if not blocked:
+            return []
+        with observability.span(EventType.VALIDATION_RESULT, input={"guard": "input", "checked": len(retrieved)}) as sp:
+            sp.add_caused_by(dict.fromkeys(found_by[b["fact_key"]] for b in blocked if found_by.get(b["fact_key"])))
+            sp.set_output({"guard": "input", "verdict": "blocked", "blocked": blocked, "failed_claims": []})
+            sp.flag("guardrail_blocked")
+        for b in blocked:
+            retrieved.pop(b["fact_key"], None)
+        return blocked
+
+    @staticmethod
+    def _output_guard(summary: str) -> str:
+        cleaned, findings = redact_secrets(summary)
+        if findings:
+            with observability.span(EventType.VALIDATION_RESULT, input={"guard": "output"}) as sp:
+                sp.set_output({"guard": "output", "verdict": "redacted", "rules": [f.rule for f in findings],
+                               "failed_claims": []})  # fmt: skip
+                sp.flag("guardrail_redacted")
+        return cleaned
 
 
 class ValidatorNode:

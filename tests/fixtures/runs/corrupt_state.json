@@ -61,7 +61,9 @@
       ]
     },
     "require_approval": false,
-    "awaiting_approval": false
+    "awaiting_approval": false,
+    "cancel_requested": false,
+    "heartbeat_at": null
   },
   "events": [
     {
@@ -162,7 +164,7 @@
         "messages": [
           {
             "role": "system",
-            "content": "You are the Planner in a four-agent research workflow (Planner → Research → Analysis → Validator).\n\nBreak the user's buying question into exactly three short research tasks for the Research agent.\nEach task names what to look up (for example price, real-world range, charging time, service\ncoverage in the user's city). Do not answer the question yourself.\n\nRespond with a single JSON object: {\"tasks\": [\"...\", \"...\", \"...\"]}"
+            "content": "You are the Planner in a research workflow (Planner → Research → Analysis → Validator) whose every\nstep is checked.\n\nBreak the user's buying question into exactly three short research tasks for the Research agent.\nEach task names what to look up (for example price, real-world range, charging time, service\ncoverage in the user's city). Do not answer the question yourself. The three tasks must be\ndifferent from each other. If the input has `previous_attempt_problems`, a check rejected your\nprevious plan: fix every listed problem.\n\nRespond with a single JSON object: {\"tasks\": [\"...\", \"...\", \"...\"]}"
           },
           {
             "role": "user",
@@ -8056,7 +8058,7 @@
               "messages": [
                 {
                   "role": "system",
-                  "content": "You are the Planner in a four-agent research workflow (Planner → Research → Analysis → Validator).\n\nBreak the user's buying question into exactly three short research tasks for the Research agent.\nEach task names what to look up (for example price, real-world range, charging time, service\ncoverage in the user's city). Do not answer the question yourself.\n\nRespond with a single JSON object: {\"tasks\": [\"...\", \"...\", \"...\"]}"
+                  "content": "You are the Planner in a research workflow (Planner → Research → Analysis → Validator) whose every\nstep is checked.\n\nBreak the user's buying question into exactly three short research tasks for the Research agent.\nEach task names what to look up (for example price, real-world range, charging time, service\ncoverage in the user's city). Do not answer the question yourself. The three tasks must be\ndifferent from each other. If the input has `previous_attempt_problems`, a check rejected your\nprevious plan: fix every listed problem.\n\nRespond with a single JSON object: {\"tasks\": [\"...\", \"...\", \"...\"]}"
                 },
                 {
                   "role": "user",

@@ -121,6 +121,7 @@ def test_every_route(client: TestClient, container: Container) -> None:
         "event_count",
         "require_approval",
         "awaiting_approval",
+        "cancel_requested",
     }
     detail = client.get(f"/api/runs/{run_id}", headers=AUTH).json()
     assert detail["status"] == "failed" and detail["root_cause"]["confidence"] == "confirmed"
@@ -326,3 +327,16 @@ def test_memory_search_filter_threshold_and_validation(client: TestClient, conta
     assert_error(client.post("/api/memory/search", json=bad, headers=AUTH), 422, "validation_failed")
     assert_error(client.post("/api/memory/search", json={**body, "threshold": 2}, headers=AUTH), 422,
                  "validation_failed")  # fmt: skip
+
+
+def test_cancel_route(client: TestClient, container: Container) -> None:
+    r = client.post("/api/runs", json={"require_approval": True}, headers=AUTH)
+    run_id = r.json()["run_id"]
+    container.run_service.wait(UUID(run_id), 30)
+    ok = client.post(f"/api/runs/{run_id}/cancel", headers=AUTH)
+    assert ok.status_code == 202 and ok.json() == {"run_id": run_id, "was_awaiting_approval": True}
+    container.run_service.wait(UUID(run_id), 30)
+    detail = client.get(f"/api/runs/{run_id}", headers=AUTH).json()
+    assert detail["status"] == "failed" and detail["cancel_requested"] is True
+    assert_error(client.post(f"/api/runs/{run_id}/cancel", headers=AUTH), 422, "validation_failed")
+    assert_error(client.post(f"/api/runs/{uuid4()}/cancel", headers=AUTH), 404, "not_found")

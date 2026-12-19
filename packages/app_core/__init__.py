@@ -3,7 +3,17 @@
 from app_core.auth import create_token, read_token, token_matches
 from app_core.container import Container, build_container
 from app_core.evaluation_service import DEFAULT_FAULTS, EvaluationService, ground_truth
-from app_core.models import Check, Explanation, Health, InitReport, RunCreated, RunDetail, RunResumed, RunSummary
+from app_core.models import (
+    Check,
+    Explanation,
+    Health,
+    InitReport,
+    RunCancelAccepted,
+    RunCreated,
+    RunDetail,
+    RunResumed,
+    RunSummary,
+)
 from app_core.services import MemoryQueryService, QueryService, RunService
 from app_core.setup import doctor, initialize, reset_demo
 from app_core.version import VERSION
@@ -22,6 +32,7 @@ __all__ = [
     "InitReport",
     "MemoryQueryService",
     "QueryService",
+    "RunCancelAccepted",
     "RunCreated",
     "RunDetail",
     "RunResumed",

@@ -6,10 +6,11 @@ import logging
 import threading
 from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
-from app_core.models import Explanation, RunDetail, RunResumed, RunSummary
+from app_core.models import Explanation, RunCancelAccepted, RunDetail, RunResumed, RunSummary
 from causal_analysis.labels import describe
 from shared.errors import NotFound, ValidationFailed
 from shared.models import (
@@ -56,6 +57,8 @@ class RunService:
         max_workers: int = 2,
         resume: Callable[[UUID, dict[str, Any] | None], None] | None = None,
         resume_check: Callable[[UUID], tuple[str, list[str]]] | None = None,
+        abandon: Callable[[Run], None] | None = None,
+        heartbeat_s: float = 15.0,
     ) -> None:
         self._runs = runs
         self._events = events
@@ -63,6 +66,12 @@ class RunService:
         self._analyze = analyze
         self._resume = resume
         self._resume_check = resume_check
+        self._abandon = abandon
+        self._stop = threading.Event()
+        self._heartbeat = threading.Thread(
+            target=self._beat, args=(heartbeat_s,), name="memoryleak-heartbeat", daemon=True
+        )
+        self._heartbeat.start()
         self._default_project = default_project
         self._default_task = default_task
         self._pool = ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="memoryleak-run")
@@ -109,6 +118,49 @@ class RunService:
         self._submit(run_id, lambda: self._resume_now(run_id, {"decision": decision, "note": note}))
         return RunResumed(run_id=run_id, resumed_as="approval", next_steps=pending)
 
+    def cancel(self, run_id: UUID) -> RunCancelAccepted:
+        """Ask a running (or paused) run to stop. It stops at its next node or model call and is
+        recorded as failed with flag `cancelled`; it cannot be resumed afterwards."""
+        run = self._runs.get(run_id)
+        if run is None:
+            raise NotFound(f"run {run_id} not found")
+        if run.status is not RunStatus.RUNNING:
+            raise ValidationFailed(f"the run already {run.status.value}")
+        self._runs.request_cancel(run_id)
+        with self._lock:
+            busy = run_id in self._futures
+        if run.awaiting_approval and not busy and self._resume is not None:
+            self._submit(run_id, lambda: self._resume_now(run_id, {"decision": "cancel"}))
+        return RunCancelAccepted(run_id=run_id, was_awaiting_approval=run.awaiting_approval)
+
+    def recover_orphans(self, stale_after_s: float = 120.0) -> list[UUID]:
+        """Runs left `running` by a process that stopped (no heartbeat for `stale_after_s`) are marked
+        failed with an `orphaned` error, analysed, and can then be resumed from their checkpoint."""
+        if self._abandon is None:
+            return []
+        cutoff = datetime.now(UTC) - timedelta(seconds=stale_after_s)
+        recovered: list[UUID] = []
+        for run in self._runs.stale_running(cutoff):
+            with self._lock:
+                if run.run_id in self._futures:
+                    continue
+            try:
+                self._abandon(run)
+                self.analyze(run.run_id)
+                recovered.append(run.run_id)
+            except Exception:
+                log.exception("could not recover orphaned run %s", run.run_id)
+        return recovered
+
+    def _beat(self, every_s: float) -> None:
+        while not self._stop.wait(every_s):
+            with self._lock:
+                active = list(self._futures)
+            try:
+                self._runs.heartbeat(active)
+            except Exception:
+                log.exception("heartbeat failed")
+
     def resume(self, run_id: UUID) -> RunResumed:
         """Continue a run that crashed partway, from its last checkpoint."""
         kind, pending = self._check(run_id)
@@ -134,6 +186,10 @@ class RunService:
     def _submit(self, run_id: UUID, work: Callable[[], None]) -> None:
         with self._lock:
             self._futures[run_id] = self._pool.submit(self._run_and_analyze, run_id, work)
+        try:
+            self._runs.heartbeat([run_id])
+        except Exception:
+            log.exception("heartbeat failed")
 
     def inject_failure(self, run_id: UUID, faults: list[FaultSpec]) -> UUID:
         """Always a NEW sandbox run with the original task; the original run is untouched."""
@@ -169,6 +225,7 @@ class RunService:
             future.result(timeout=timeout)
 
     def shutdown(self, wait: bool = True) -> None:
+        self._stop.set()
         self._pool.shutdown(wait=wait)
 
     def _run_and_analyze(self, run_id: UUID, work: Callable[[], None]) -> None:
@@ -236,6 +293,7 @@ class QueryService:
             event_count=len(events),
             require_approval=run.require_approval,
             awaiting_approval=run.awaiting_approval,
+            cancel_requested=run.cancel_requested,
         )
 
     def list_runs(self, limit: int = 50, project_id: str | None = None) -> list[RunSummary]:

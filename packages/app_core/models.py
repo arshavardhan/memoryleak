@@ -27,6 +27,7 @@ class RunSummary(BaseModel):
     event_count: int
     require_approval: bool = False  # ADR 0004
     awaiting_approval: bool = False  # ADR 0004: paused before the validator; approve or reject it
+    cancel_requested: bool = False  # ADR 0005
 
 
 class RunDetail(RunSummary):
@@ -35,6 +36,11 @@ class RunDetail(RunSummary):
 
 class RunCreated(BaseModel):
     run_id: UUID
+
+
+class RunCancelAccepted(BaseModel):
+    run_id: UUID
+    was_awaiting_approval: bool
 
 
 class RunResumed(BaseModel):

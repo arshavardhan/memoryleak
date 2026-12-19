@@ -131,6 +131,20 @@ class _AgentFrame:
 # LangGraph runs in parallel (Send fan-out, each in its own copied context) never see each other's.
 _FRAMES: ContextVar[tuple[_AgentFrame, ...]] = ContextVar("memoryleak_frames", default=())
 _SPANS: ContextVar[tuple[Span, ...]] = ContextVar("memoryleak_spans", default=())
+_RECOVERY: ContextVar[str | None] = ContextVar("memoryleak_recovery", default=None)
+
+
+@contextmanager
+def recoverable(by: str) -> Iterator[None]:
+    """A span that fails inside this block will be retried another way (e.g. by a fallback model):
+    it is recorded with `metadata.recovered_by`, and root cause does not blame it when the retry
+    succeeds (if the retry fails, that later failure is the one blamed)."""
+    token = _RECOVERY.set(by)
+    try:
+        yield
+    finally:
+        _RECOVERY.reset(token)
+
 
 INTERRUPT_TYPES = frozenset({"GraphInterrupt", "NodeInterrupt", "Interrupt"})
 
@@ -415,6 +429,8 @@ def span(
         yield sp
     except BaseException as exc:
         sp.fail(type(exc).__name__, str(exc), getattr(exc, "event_flags", ()))
+        if (by := _RECOVERY.get()) is not None:
+            sp.update_metadata(recovered_by=by)
         raise
     finally:
         _SPANS.reset(token)

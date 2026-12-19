@@ -135,6 +135,19 @@ Migration `0001` executes it with the configured dimensions. What the repository
 - Fixtures in `tests/fixtures/runs/` were regenerated with the new shapes. A healthy run has 70
   events.
 
+### Changes in 0.4 (ADR 0005)
+
+- `POST /api/runs/{id}/cancel` (202 `{run_id, was_awaiting_approval}`; 422 if the run already
+  finished). Runs carry `cancel_requested`. Show a Cancel button on running or paused runs.
+- New flags to show:
+  - `cancelled`, `limit_exceeded` and `orphaned` on the step or error that stopped a run;
+  - `guardrail_blocked` (an input-guard `validation_result` with `output.blocked[]`);
+  - `guardrail_redacted`.
+- New fault kind `prompt_injection` (target `research`) for the fault picker, and a new fixture
+  `prompt_injection.json`.
+- A failed `llm_call` with `metadata.recovered_by = "fallback_model"` was redone by the fallback
+  model. Show it as recovered, not as a failure.
+
 ## 8. Not verified here
 
 - **Real-model runs**: `tests/integration/test_real_model.py` (5 healthy + 5 poisoned in a row) needs

@@ -31,6 +31,7 @@ from app_core import (
     EvalReport,
     Explanation,
     Health,
+    RunCancelAccepted,
     RunCreated,
     RunDetail,
     RunResumed,
@@ -198,6 +199,16 @@ def create_app(container: Container, *, token: str | None = None, web_dist: Path
     @app.post("/api/runs/{run_id}/approve", response_model=RunResumed, status_code=202, responses=ERRORS, tags=["runs"])
     async def approve(run_id: UUID, body: ApproveRequest) -> RunResumed:
         return await call(runs.approve, run_id, body.decision, body.note)
+
+    @app.post(
+        "/api/runs/{run_id}/cancel",
+        response_model=RunCancelAccepted,
+        status_code=202,
+        responses=ERRORS,
+        tags=["runs"],
+    )
+    async def cancel(run_id: UUID) -> RunCancelAccepted:
+        return await call(runs.cancel, run_id)
 
     @app.post("/api/runs/{run_id}/resume", response_model=RunResumed, status_code=202, responses=ERRORS, tags=["runs"])
     async def resume(run_id: UUID) -> RunResumed:

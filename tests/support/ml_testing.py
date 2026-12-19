@@ -91,6 +91,25 @@ class FakeRunRepository:
     def set_awaiting_approval(self, run_id: UUID, awaiting: bool) -> None:
         self.runs[run_id] = self.runs[run_id].model_copy(update={"awaiting_approval": awaiting})
 
+    def request_cancel(self, run_id: UUID) -> None:
+        self.runs[run_id] = self.runs[run_id].model_copy(update={"cancel_requested": True})
+
+    def heartbeat(self, run_ids: list[UUID]) -> None:
+        from datetime import UTC, datetime
+
+        for r in run_ids:
+            if r in self.runs and self.runs[r].status is RunStatus.RUNNING:
+                self.runs[r] = self.runs[r].model_copy(update={"heartbeat_at": datetime.now(UTC)})
+
+    def stale_running(self, older_than: Any) -> list[Any]:
+        return [
+            r
+            for r in self.runs.values()
+            if r.status is RunStatus.RUNNING
+            and not r.awaiting_approval
+            and (r.heartbeat_at or r.started_at) < older_than
+        ]
+
     def reopen(self, run_id: UUID) -> None:
         self.runs[run_id] = self.runs[run_id].model_copy(
             update={"status": RunStatus.RUNNING, "ended_at": None, "root_cause": None}
@@ -138,6 +157,9 @@ class WorkflowHarness:
         self.max_concurrency = max_concurrency
         self.checkpointer = checkpointer
         self.max_attempts = max_attempts
+        self.limits: Any = None
+        self.preflight: Any = None
+        self.guardrails = True
 
     def deps(self) -> Any:
         from agent_runtime import RuntimeDeps
@@ -149,6 +171,9 @@ class WorkflowHarness:
             checkpointer=self.checkpointer,
             max_attempts=self.max_attempts,
             max_concurrency=self.max_concurrency,
+            limits=self.limits,
+            preflight=self.preflight,
+            guardrails=self.guardrails,
         )
 
     def result(self, run_id: UUID) -> RunResult:

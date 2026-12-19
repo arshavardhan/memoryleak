@@ -2,6 +2,26 @@
 
 All notable changes. Format: [Keep a Changelog](https://keepachangelog.com); versions: SemVer.
 
+## [0.4.0] - 2026-12-19
+
+### Added
+- Per-run limits (ADR 0005), checked at every node start and before every model call and recorded on the step they stop:
+  - deadline (`RUN_DEADLINE_SECONDS`);
+  - model calls (`RUN_MAX_LLM_CALLS`);
+  - tokens (`RUN_MAX_TOKENS`).
+- Cancel a running or paused run, across processes: `POST /api/runs/{id}/cancel`, `memoryleak cancel`. Cancelled runs cannot be resumed.
+- Crash recovery: a heartbeat on every executing run. On startup, runs left `running` by a dead process are marked failed (`OrphanedRun`), analysed, and can be resumed.
+- Guardrails:
+  - input guard: retrieved facts must look like facts and carry no prompt-injection text, otherwise they are kept out of the prompt and recorded (`guardrail_blocked`), and the analysis gate halts without a retry;
+  - output guard: secrets are redacted from the model's summary (`guardrail_redacted`).
+- New fault kind `prompt_injection`; the benchmark runs six fault kinds. New fixture `prompt_injection`.
+- `FALLBACK_CHAT_MODEL` with a circuit breaker. Primary failures that the fallback recovered are not blamed by root cause (`metadata.recovered_by`).
+- Model-server preflight before each run, also shown in `memoryleak doctor`: it names the missing model and the `ollama pull` command.
+- Migration `0003` (`cancel_requested`, `heartbeat_at`); ADR 0005.
+
+### Changed
+- The Ollama setup writes `RUN_DEADLINE_SECONDS=3600` and `RUN_MAX_LLM_CALLS=12`.
+
 ## [0.3.0] - 2026-12-19
 
 ### Added

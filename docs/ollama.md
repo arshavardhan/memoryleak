@@ -59,6 +59,9 @@ Copy `.env.ollama.example` to `.env` (the script does this):
 | `DEFAULT_PROJECT_ID` | `demo` | |
 | `MAX_PAYLOAD_CHARS` | `20000` | |
 | `LLM_TIMEOUT_SECONDS` | `300` | per call; local models on CPU are slow |
+| `RUN_DEADLINE_SECONDS` | `3600` | the whole run is stopped (and recorded) after this |
+| `RUN_MAX_LLM_CALLS` | `12` | a normal run uses 2; retries use more |
+| `FALLBACK_CHAT_MODEL` | *(optional)* `qwen2.5:3b` | used when `CHAT_MODEL` fails or is not pulled |
 
 The local token is not a setting: `memoryleak init` creates it, `memoryleak serve` prints a link with it.
 

@@ -105,10 +105,12 @@ $envLines = @(
     "API_PORT=8000",
     "DEFAULT_PROJECT_ID=demo",
     "MAX_PAYLOAD_CHARS=20000",
-    "LLM_TIMEOUT_SECONDS=300"
+    "LLM_TIMEOUT_SECONDS=300",
+    "RUN_DEADLINE_SECONDS=3600",
+    "RUN_MAX_LLM_CALLS=12"
 )
 Set-Content -Encoding ascii -Path ".env" -Value $envLines
-Get-Content ".env" | Select-String -Pattern '^(MEMORY_LEAK_HOME|LLM_BASE_URL|CHAT_MODEL|EMBEDDING_MODEL|EMBEDDING_DIMENSIONS|LLM_TIMEOUT_SECONDS)='
+Get-Content ".env" | Select-String -Pattern '^(MEMORY_LEAK_HOME|LLM_BASE_URL|CHAT_MODEL|EMBEDDING_MODEL|EMBEDDING_DIMENSIONS|LLM_TIMEOUT_SECONDS|RUN_DEADLINE_SECONDS)='
 
 # ------------------------------------------------------------ 5. Python env, locked install
 Say "5. Python virtualenv and locked install"

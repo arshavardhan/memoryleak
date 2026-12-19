@@ -10,6 +10,7 @@ Neither raises to the caller once the run has started: failures are recorded on 
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Literal
 from uuid import UUID
@@ -19,6 +20,7 @@ from langgraph.types import Command
 import observability
 from agent_runtime.dataset import Dataset, fact_key, load_dataset
 from agent_runtime.graph import DEFAULT_MAX_ATTEMPTS, build_graph
+from agent_runtime.resilience import GuardedChatModel, RunGuard, RunLimits
 from failure_injection import FaultKind, FaultPlan
 from shared.errors import ValidationFailed
 from shared.models import Run, RunStatus, Scope
@@ -38,6 +40,9 @@ class RuntimeDeps:
     checkpointer: Any = None  # a LangGraph checkpointer; required for approval and resume
     max_attempts: int = DEFAULT_MAX_ATTEMPTS
     max_concurrency: int | None = None  # parallel nodes per step (None: LangGraph's default pool)
+    limits: RunLimits | None = None  # ADR 0005: deadline, LLM calls, tokens; cancel is checked with them
+    preflight: Callable[[], None] | None = None  # ADR 0005: raise ProviderError when the model server is not ready
+    guardrails: bool = True  # ADR 0005: input/output guardrails in Analysis
 
 
 class CannotResume(ValidationFailed):
@@ -54,7 +59,11 @@ def scope_for(run: Run) -> Scope:
 def fault_defaults(dataset: Dataset, task: str) -> dict[FaultKind, dict[str, Any]]:
     """Runtime defaults for fault params that depend on the demo data."""
     right = dataset.right_answer(dataset.budget_for(task)) or dataset.scooters[0]
-    return {FaultKind.MEMORY_POISON: {"fact_key": fact_key(right.slug, "range_km"), "value": 40}}
+    target = fact_key(right.slug, "range_km")
+    return {
+        FaultKind.MEMORY_POISON: {"fact_key": target, "value": 40},
+        FaultKind.PROMPT_INJECTION: {"fact_key": target},
+    }
 
 
 def _config(run_id: UUID, ctx: observability.TraceContext, max_concurrency: int | None) -> dict[str, Any]:
@@ -64,10 +73,12 @@ def _config(run_id: UUID, ctx: observability.TraceContext, max_concurrency: int 
     return config
 
 
-def _graph(run: Run, deps: RuntimeDeps, data: Dataset) -> Any:
+def _graph(run: Run, deps: RuntimeDeps, data: Dataset, *, guarded: bool = True) -> Any:
     plan = FaultPlan.from_specs(run.faults, defaults=fault_defaults(data, run.task))
+    guard = RunGuard(run.run_id, deps.runs, deps.limits or RunLimits()) if guarded else None
+    chat = GuardedChatModel(deps.chat, guard) if guard is not None else deps.chat
     return build_graph(
-        deps.chat,
+        chat,
         deps.memory,
         scope_for(run),
         data,
@@ -75,6 +86,8 @@ def _graph(run: Run, deps: RuntimeDeps, data: Dataset) -> Any:
         max_attempts=deps.max_attempts,
         require_approval=run.require_approval,
         checkpointer=deps.checkpointer,
+        guard=guard,
+        guardrails=deps.guardrails,
     )
 
 
@@ -157,8 +170,10 @@ def run_workflow(run_id: UUID, deps: RuntimeDeps, *, dataset: Dataset | None = N
             },
             recorder=deps.recorder,
         )
+        if deps.preflight is not None:
+            deps.preflight()
         graph = _graph(run, deps, data)
-    except Exception as exc:  # bad fault params, bad settings: a failed run, not a crash
+    except Exception as exc:  # model server down, bad fault params: a failed run, not a crash
         graph = _Raise(exc)
     trace = {"run_event_id": str(ctx.run_event_id), "trace_id": str(ctx.trace_id)} if ctx else {}
     _drive(run, deps, graph, ctx, {**initial, "_trace": trace})
@@ -182,8 +197,12 @@ def resume_check(run_id: UUID, deps: RuntimeDeps, *, dataset: Dataset | None = N
     run = deps.runs.get(run_id)
     if run is None:
         raise CannotResume(f"run {run_id} not found")
-    snapshot = _graph(run, deps, dataset or load_dataset()).get_state({"configurable": {"thread_id": str(run_id)}})
+    snapshot = _graph(run, deps, dataset or load_dataset(), guarded=False).get_state(
+        {"configurable": {"thread_id": str(run_id)}}
+    )
     pending = list(snapshot.next or ())
+    if run.cancel_requested:
+        raise CannotResume("the run was cancelled")
     if run.awaiting_approval:
         return "approval", pending
     if run.status is RunStatus.RUNNING:
@@ -210,7 +229,7 @@ def resume_workflow(
     if run is None:
         return
     data = dataset or load_dataset()
-    graph = _graph(run, deps, data)
+    graph: Any = _graph(run, deps, data)
     values = graph.get_state({"configurable": {"thread_id": str(run_id)}}).values or {}
     trace = values.get("_trace") or {}
     ctx = observability.resume_run(
@@ -224,7 +243,12 @@ def resume_workflow(
         deps.runs.set_awaiting_approval(run_id, False)
         observability.record_resume(ctx, "approval", {"decision": (decision or {}).get("decision")})
         _drive(run, deps, graph, ctx, Command(resume=dict(decision or {})))
-    else:
-        deps.runs.reopen(run_id)
-        observability.record_resume(ctx, "crash", {})
-        _drive(run, deps, graph, ctx, None)
+        return
+    deps.runs.reopen(run_id)
+    observability.record_resume(ctx, "crash", {})
+    if deps.preflight is not None:
+        try:
+            deps.preflight()
+        except Exception as exc:
+            graph = _Raise(exc)
+    _drive(run, deps, graph, ctx, None)

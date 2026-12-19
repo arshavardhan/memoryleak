@@ -18,6 +18,7 @@ from agent_runtime.dataset import COMPARISON_FIELDS, DETAIL_FIELDS, FACT_FIELDS,
 from shared.models import EventType
 
 Problem = dict[str, Any]
+NON_RETRYABLE = frozenset({"guardrail"})  # asking the model again cannot fix the step's input
 
 
 def _problem(check: str, key: str, expected: Any, actual: Any) -> Problem:
@@ -144,7 +145,8 @@ class Gate:
         attempt = int((state.get("attempts") or {}).get(self.step, 1))
         problems = self.problems(state)
         warnings = self.warnings(state)
-        verdict = "pass" if not problems else "retry" if attempt < self.max_attempts else "fail"
+        retryable = not any(p.get("check") in NON_RETRYABLE for p in problems)
+        verdict = "pass" if not problems else "retry" if retryable and attempt < self.max_attempts else "fail"
         result = {
             "gate": self.name,
             "step": self.step,
@@ -187,7 +189,11 @@ class AnalysisGate(Gate):
         self._budget_for = budget_for
 
     def problems(self, state: Mapping[str, Any]) -> list[Problem]:
-        return check_report(
+        blocked = [
+            _problem("guardrail", str(b.get("fact_key")), "a plain fact", ", ".join(b.get("rules") or []))
+            for b in state.get("guard_blocked") or []
+        ]
+        return blocked + check_report(
             state.get("report"),
             state.get("retrieved") or {},
             self._budget_for(state["task"]),

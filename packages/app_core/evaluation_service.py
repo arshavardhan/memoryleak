@@ -23,6 +23,7 @@ DEFAULT_FAULTS: tuple[FaultSpec, ...] = (
     FaultSpec(kind=FaultKind.CORRUPT_STATE, target_agent="research"),
     FaultSpec(kind=FaultKind.WRONG_OUTPUT, target_agent="analysis"),
     FaultSpec(kind=FaultKind.VALIDATION_FAILURE, target_agent="validator"),
+    FaultSpec(kind=FaultKind.PROMPT_INJECTION, target_agent="research"),
 )
 
 

@@ -137,6 +137,13 @@ SCENARIOS: list[tuple[str, str, list[FaultSpec], Transform | None]] = [
         None,
     ),
     (
+        "prompt_injection",
+        "Sandbox run: instruction text planted in the range fact; the input guardrail keeps it from the model "
+        "and the analysis gate halts the run without a retry.",
+        [fault(FaultKind.PROMPT_INJECTION, "research")],
+        None,
+    ),
+    (
         "missing_link",
         "memory_poison with the search→save consumed links missing: no edge may be invented between them.",
         [fault(FaultKind.MEMORY_POISON, "research")],

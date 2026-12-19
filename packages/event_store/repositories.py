@@ -56,6 +56,8 @@ def _row_to_run(m: Any) -> Run:
         root_cause=RootCauseReport.model_validate_json(m["root_cause"]) if m["root_cause"] else None,
         require_approval=bool(m.get("require_approval") or 0),
         awaiting_approval=bool(m.get("awaiting_approval") or 0),
+        cancel_requested=bool(m.get("cancel_requested") or 0),
+        heartbeat_at=_dt(m.get("heartbeat_at")),
     )
 
 
@@ -107,6 +109,31 @@ class SqlRunRepository:
 
     def set_awaiting_approval(self, run_id: UUID, awaiting: bool) -> None:
         self._update(run_id, "UPDATE runs SET awaiting_approval = :a WHERE id = :id", {"a": int(awaiting)})
+
+    def request_cancel(self, run_id: UUID) -> None:
+        self._update(run_id, "UPDATE runs SET cancel_requested = 1 WHERE id = :id", {})
+
+    def heartbeat(self, run_ids: builtins.list[UUID]) -> None:
+        if not run_ids:
+            return
+        marks = ", ".join(f":r{i}" for i in range(len(run_ids)))
+        with write_transaction(self._engine) as c:
+            c.execute(
+                text(f"UPDATE runs SET heartbeat_at = :now WHERE status = 'running' AND id IN ({marks})"),
+                {"now": _now().isoformat(), **{f"r{i}": str(r) for i, r in enumerate(run_ids)}},
+            )
+
+    def stale_running(self, older_than: datetime) -> builtins.list[Run]:
+        """Running, not paused for approval, and no sign of life since `older_than`."""
+        with self._engine.connect() as c:
+            rows = c.execute(
+                text(
+                    "SELECT * FROM runs WHERE status = 'running' AND awaiting_approval = 0 "
+                    "AND coalesce(heartbeat_at, started_at) < :t ORDER BY started_at"
+                ),
+                {"t": older_than.isoformat()},
+            ).mappings()
+            return [_row_to_run(r) for r in rows]
 
     def reopen(self, run_id: UUID) -> None:
         """Back to running (a resumed run): clears the end time and the stale root cause."""

@@ -9,8 +9,10 @@ from causal_analysis.labels import describe, label, value_part
 from causal_analysis.links import LinkIndex
 from shared.models import Dependency, Event, EventStatus, EventType, RootCauseReport, Run
 
-FAULTY_FLAGS = frozenset({"schema_invalid", "tool_exception", "validation_failed", "injected", "manual"})
-CONFIRMING_FLAGS = frozenset({"injected", "schema_invalid", "tool_exception"})
+FAULTY_FLAGS = frozenset(
+    {"schema_invalid", "tool_exception", "validation_failed", "injected", "manual", "guardrail_blocked"}
+)
+CONFIRMING_FLAGS = frozenset({"injected", "schema_invalid", "tool_exception", "guardrail_blocked"})
 NOT_CANDIDATES = frozenset({EventType.INJECTED_FAULT, EventType.RUN_STARTED, EventType.RUN_COMPLETED})
 
 
@@ -35,7 +37,10 @@ def latest_attempts(events: list[Event]) -> dict[str, int]:
 
 
 def is_superseded(e: Event, latest: dict[str, int]) -> bool:
-    """From an attempt that a gate rejected and the workflow retried: not the run's final word."""
+    """From an attempt that a gate rejected and the workflow retried, or a call a fallback model
+    redid (`metadata.recovered_by`): not the run's final word."""
+    if e.metadata.get("recovered_by"):
+        return True
     step, attempt = e.metadata.get("step"), e.metadata.get("attempt")
     return isinstance(step, str) and isinstance(attempt, int) and attempt < latest.get(step, attempt)
 

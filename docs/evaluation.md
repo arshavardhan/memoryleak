@@ -33,7 +33,7 @@ grades another LLM.
 ## Benchmark (`memoryleak eval`)
 
 ```bash
-memoryleak eval                                  # 5 healthy runs + 1 run of each of the 5 faults
+memoryleak eval                                  # 5 healthy runs + 1 run of each of the 6 faults
 memoryleak eval --healthy 10 --fault-repeats 3 --json eval.json
 ```
 
@@ -46,7 +46,7 @@ a demo.
 | --- | --- |
 | healthy pass rate | 100 % |
 | mean quality score (healthy runs) | ≥ 90 |
-| fault detection rate (all 5 kinds) | 100 % |
+| fault detection rate (all 6 kinds) | 100 % |
 | root-cause accuracy | 100 % |
 | also reported | first-pass rate and mean attempts per step (healthy runs), claim accuracy, grounding, decision accuracy, trace integrity, latency p50/p95, tokens per run, retries, per-fault results |
 

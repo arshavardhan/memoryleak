@@ -44,3 +44,28 @@ class SchemaInvalidError(ProviderError):
 
     code = "schema_invalid"
     event_flags = ("schema_invalid",)
+
+
+class RunAborted(MemoryLeakError):
+    """The workflow was stopped on purpose (cancelled, or over one of its limits)."""
+
+    code = "run_aborted"
+
+
+class RunCancelled(RunAborted):
+    code = "run_cancelled"
+    event_flags = ("cancelled",)
+
+
+class RunLimitExceeded(RunAborted):
+    """A per-run limit (deadline, LLM calls, tokens) was reached; ADR 0005."""
+
+    code = "run_limit_exceeded"
+    event_flags = ("limit_exceeded",)
+
+
+class OrphanedRun(MemoryLeakError):
+    """The process running this run stopped before it finished (found at startup)."""
+
+    code = "orphaned_run"
+    event_flags = ("orphaned",)

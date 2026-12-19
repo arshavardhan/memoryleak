@@ -297,3 +297,32 @@ selection rule) against ground truth. After a run: root cause, plus a scorecard
 (`evaluation.score_run`, now with attempts per step, gate rejections, first-pass and memory drift)
 and the benchmark (`memoryleak eval`, now with first-pass rate and mean attempts per step). Metrics and thresholds:
 [docs/evaluation.md](../evaluation.md).
+
+## 6. Production controls (ADR 0005)
+
+```mermaid
+flowchart LR
+    R([run requested]) --> PF{"preflight<br/>GET /models"}
+    PF -- "server down / model not pulled" --> X1[error event with the fix<br/>run failed]
+    PF -- ok --> N[node starts]
+    N --> G{"RunGuard.check<br/>cancel? deadline?"}
+    G -- stop --> X2["node failed: cancelled / limit_exceeded<br/>error event, run failed"]
+    G -- go --> C{"model call?"}
+    C -- yes --> G2{"calls / tokens left?"}
+    G2 -- no --> X2
+    G2 -- yes --> F{"primary model"}
+    F -- ProviderError --> FB["fallback model<br/>(primary call: recovered_by)"]
+    F -- ok --> IG
+    FB --> IG
+    C -- no --> IG["node work<br/>Analysis: input guard on facts,<br/>output guard on summary"]
+    IG --> N
+```
+
+- **Heartbeat:** `RunService` stamps `heartbeat_at` every 15 s for the runs it executes. At startup,
+  runs that are `running`, not paused, and silent for 120 s are recorded as `OrphanedRun` and become
+  resumable.
+- **Input guard:** a blocked fact becomes a `guardrail` problem. The analysis gate cannot fix that by
+  retrying, so it halts the run at once. Root cause blames the earliest faulty step on the path: the
+  planted `memory_save` when the injection was a fault, otherwise the guard's own event.
+- **What root cause ignores:** a failed model call that the fallback redid (`recovered_by`), an
+  attempt that a gate retried, and failures before the latest resume.

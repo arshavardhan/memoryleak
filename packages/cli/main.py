@@ -160,6 +160,22 @@ def approve(
 
 
 @app.command()
+def cancel(run_id: Annotated[str, typer.Argument(help="A running or paused run")]) -> None:
+    """Stop a run at its next step or model call (recorded as failed, flag `cancelled`)."""
+    container = _container()
+    try:
+        rid = UUID(run_id)
+        accepted = container.run_service.cancel(rid)
+        note = " (it was waiting for approval)" if accepted.was_awaiting_approval else ""
+        typer.echo(f"run {rid}: cancel requested{note}")
+        container.run_service.wait(rid, timeout=600)
+    except (MemoryLeakError, ValueError) as exc:
+        raise _fail(exc) from exc
+    finally:
+        container.close()
+
+
+@app.command()
 def resume(run_id: Annotated[str, typer.Argument(help="A run that crashed partway, or 'latest'")]) -> None:
     """Resume a crashed run from its last checkpoint (completed steps are not repeated)."""
     container = _container()
@@ -230,7 +246,7 @@ def score(run_id: Annotated[str, typer.Argument(help="Run id, or 'latest'")] = "
 @app.command("eval")
 def evaluate(
     healthy: Annotated[int, typer.Option(min=0, max=50, help="Normal runs to score.")] = 5,
-    fault_repeats: Annotated[int, typer.Option(min=0, max=20, help="Runs per fault kind (all five kinds).")] = 1,
+    fault_repeats: Annotated[int, typer.Option(min=0, max=20, help="Runs per fault kind (all six kinds).")] = 1,
     min_quality: Annotated[float, typer.Option(min=0, max=100, help="Pass threshold for mean quality score.")] = 90.0,
     json_out: Annotated[str | None, typer.Option("--json", help="Also write the report to this file.")] = None,
 ) -> None:
