@@ -14,6 +14,7 @@ from agent_runtime import CannotResume, RuntimeDeps, resume_check, run_workflow
 from agent_runtime.fakes import PLAN, _analysis_input, demo_chat_model, faithful_analysis
 from agent_runtime.llm import FakeChatModel
 from causal_analysis import analyze_run
+from evaluation import trace_checks
 from ml_testing import FakeRunRepository, RunResult, WorkflowHarness
 from shared.errors import ProviderError
 from shared.models import EventStatus, EventType, FaultKind, FaultSpec, RunStatus
@@ -425,8 +426,27 @@ def test_a_crashed_run_resumes_from_its_last_checkpoint() -> None:
     assert len([e for e in done.of(E.AGENT_STARTED) if e.node_name == "research"]) == 1
     assert len(done.of(E.RUN_COMPLETED)) == 2
     assert analyze_run(done.run, done.events, done.dependencies).confidence == "none"
+    assert trace_checks(done.events, done.dependencies)[3] == []  # the resumed trace is complete
     with pytest.raises(CannotResume, match="already succeeded"):
         resume_check(crashed.run.run_id, h.deps())
+
+
+def test_a_run_that_crashed_at_the_first_step_resumes_with_a_complete_trace() -> None:
+    calls = {"n": 0}
+
+    def down_once(messages: list[dict[str, Any]]) -> dict[str, Any]:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise ProviderError("connection error")
+        return PLAN
+
+    h = WorkflowHarness(chat=FakeChatModel({"Plan": down_once, "Recommendation": faithful_analysis}),
+                        checkpointer=InMemorySaver())  # fmt: skip
+    crashed = h.run()
+    assert resume_check(crashed.run.run_id, h.deps()) == ("crash", ["planner"])
+    done = h.resume(crashed.run.run_id)
+    assert done.run.status is RunStatus.SUCCEEDED
+    assert trace_checks(done.events, done.dependencies)[3] == []
 
 
 def test_resume_needs_a_checkpointer_and_something_to_resume(harness: WorkflowHarness) -> None:

@@ -80,8 +80,13 @@ def trace_checks(events: list[Event], deps: list[Dependency]) -> tuple[int, int,
     for e in ordered:
         if e.event_type is not EventType.RUN_STARTED:
             check(e.parent_event_id in by_id, f"{e.event_type.value} #{e.sequence} has no recorded parent")
-    starts = [e for e in ordered if e.event_type is EventType.AGENT_STARTED]
-    for e in starts[1:]:
+    run_started = next((e for e in ordered if e.event_type is EventType.RUN_STARTED), None)
+    initial = set(((run_started.input_payload or {}).get("state") or {}) if run_started else {})
+    for e in (e for e in ordered if e.event_type is EventType.AGENT_STARTED):
+        state = (e.input_payload or {}).get("state") or {}
+        seen = {k for k, v in state.items() if v not in (None, {}, [])}  # empty reducer defaults are not inputs
+        if seen <= initial:
+            continue  # reads only the run's input (the first step, or it re-run after a resume)
         check(bool(e.caused_by_event_ids), f"agent {e.agent_name} records no input it consumed")
     writer = {
         str((e.output_payload or {}).get("version_id")): e.event_id
