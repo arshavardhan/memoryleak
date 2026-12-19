@@ -1,0 +1,518 @@
+"""DEV-ONLY STAND-IN for the backend's `observability` package (contract sections 4, 7, 9).
+
+Delete `stubs/backend/` when merging. Every name and signature used by the AI-agent
+packages is listed in docs/agents/integration-notes.md ("Observability API the agents use");
+the backend's real implementation must provide the same names and behaviour.
+
+Linking rules implemented here follow contract section 7 ("Event linking rules").
+"""
+
+from __future__ import annotations
+
+import functools
+import threading
+from collections.abc import Callable, Iterable, Iterator, Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from typing import Any, Literal, ParamSpec, TypeVar
+from uuid import UUID, uuid4
+
+from pydantic_core import to_jsonable_python
+
+from shared.models import Dependency, Event, EventStatus, EventType, RunStatus, Usage
+from shared.ports import EventRecorder
+from shared.redaction import redact
+
+P = ParamSpec("P")
+R = TypeVar("R")
+
+MAX_PAYLOAD_CHARS = 20000
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _jsonable(value: Any) -> Any:
+    return redact(to_jsonable_python(value), MAX_PAYLOAD_CHARS)
+
+
+# ------------------------------------------------------------------- recorders
+
+
+class InMemoryRecorder:
+    """EventRecorder that keeps events in memory (tests, fakes, fixtures)."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._events: list[Event] = []
+        self._next: dict[UUID, int] = {}
+
+    def record(self, event: Event) -> Event:
+        with self._lock:
+            seq = self._next.get(event.run_id, 1)
+            self._next[event.run_id] = seq + 1
+            stored = event.model_copy(update={"sequence": seq})
+            self._events.append(stored)
+            return stored
+
+    def events(self, run_id: UUID | None = None) -> list[Event]:
+        return [e for e in self._events if run_id is None or e.run_id == run_id]
+
+    def dependencies(self, run_id: UUID | None = None) -> list[Dependency]:
+        deps: list[Dependency] = []
+        for e in self.events(run_id):
+            if e.parent_event_id is not None:
+                deps.append(Dependency(event_id=e.event_id, depends_on_event_id=e.parent_event_id, kind="parent"))
+            for c in e.caused_by_event_ids:
+                deps.append(Dependency(event_id=e.event_id, depends_on_event_id=c, kind="consumed"))
+        return deps
+
+
+_default_recorder: EventRecorder = InMemoryRecorder()
+
+
+def get_recorder() -> EventRecorder:
+    return _default_recorder
+
+
+def set_recorder(recorder: EventRecorder) -> None:
+    global _default_recorder
+    _default_recorder = recorder
+
+
+# ------------------------------------------------------------------- context
+
+
+@dataclass
+class _AgentFrame:
+    agent_name: str
+    started_id: UUID
+    completed_id: UUID
+    consumed: list[UUID] = field(default_factory=list)
+    injected: dict[str, Any] | None = None
+    pending_next_span: dict[str, Any] | None = None
+
+
+@dataclass
+class TraceContext:
+    run_id: UUID
+    project_id: str
+    trace_id: UUID
+    recorder: EventRecorder
+    run_event_id: UUID
+    last_failed_event_id: UUID | None = None
+    _agents: list[_AgentFrame] = field(default_factory=list)
+    _spans: list[Span] = field(default_factory=list)
+    _last_ids: dict[EventType, UUID] = field(default_factory=dict)
+
+    @property
+    def current_agent(self) -> _AgentFrame | None:
+        return self._agents[-1] if self._agents else None
+
+    def emit(self, event: Event) -> Event:
+        stored = self.recorder.record(
+            event.model_copy(
+                update={
+                    "input_payload": _jsonable(event.input_payload),
+                    "output_payload": _jsonable(event.output_payload),
+                    "metadata": _jsonable(event.metadata),
+                }
+            )
+        )
+        self._last_ids[stored.event_type] = stored.event_id
+        if stored.status is EventStatus.FAILED and stored.event_type is not EventType.RUN_COMPLETED:
+            self.last_failed_event_id = stored.event_id
+        return stored
+
+    def new_event(self, event_type: EventType, status: EventStatus, **fields: Any) -> Event:
+        frame = self.current_agent
+        base: dict[str, Any] = {
+            "event_id": uuid4(),
+            "run_id": self.run_id,
+            "project_id": self.project_id,
+            "trace_id": self.trace_id,
+            "event_type": event_type,
+            "status": status,
+            "started_at": _now(),
+            "agent_name": frame.agent_name if frame else None,
+            "node_name": frame.agent_name if frame else None,
+            "parent_event_id": frame.started_id if frame else self.run_event_id,
+        }
+        base.update(fields)
+        return Event(**base)
+
+
+_CTX: ContextVar[TraceContext | None] = ContextVar("memoryleak_trace", default=None)
+
+
+def current_context() -> TraceContext | None:
+    return _CTX.get()
+
+
+def trace_config(ctx: TraceContext) -> dict[str, Any]:
+    return {"configurable": {"trace": ctx}}
+
+
+def start_run(
+    run_id: UUID,
+    project_id: str,
+    *,
+    input: dict[str, Any] | None = None,
+    recorder: EventRecorder | None = None,
+) -> TraceContext:
+    run_event_id = uuid4()
+    ctx = TraceContext(
+        run_id=run_id,
+        project_id=project_id,
+        trace_id=uuid4(),
+        recorder=recorder or get_recorder(),
+        run_event_id=run_event_id,
+    )
+    _CTX.set(ctx)
+    ctx.emit(
+        Event(
+            event_id=run_event_id,
+            run_id=run_id,
+            project_id=project_id,
+            trace_id=ctx.trace_id,
+            event_type=EventType.RUN_STARTED,
+            status=EventStatus.STARTED,
+            started_at=_now(),
+            input_payload=input,
+        )
+    )
+    return ctx
+
+
+def finish_run(ctx: TraceContext, status: RunStatus, output: dict[str, Any] | None = None) -> Event:
+    event = ctx.emit(
+        Event(
+            event_id=uuid4(),
+            run_id=ctx.run_id,
+            project_id=ctx.project_id,
+            trace_id=ctx.trace_id,
+            parent_event_id=ctx.run_event_id,
+            event_type=EventType.RUN_COMPLETED,
+            status=EventStatus.SUCCEEDED if status is RunStatus.SUCCEEDED else EventStatus.FAILED,
+            started_at=_now(),
+            ended_at=_now(),
+            output_payload=output,
+        )
+    )
+    _CTX.set(None)
+    return event
+
+
+def record_error(ctx: TraceContext, exc: BaseException) -> Event:
+    """Record an `error` event for a crash, linked to the last failed event (if any)."""
+    caused = [ctx.last_failed_event_id] if ctx.last_failed_event_id else []
+    return ctx.emit(
+        Event(
+            event_id=uuid4(),
+            run_id=ctx.run_id,
+            project_id=ctx.project_id,
+            trace_id=ctx.trace_id,
+            parent_event_id=ctx.run_event_id,
+            caused_by_event_ids=caused,
+            event_type=EventType.ERROR,
+            status=EventStatus.FAILED,
+            started_at=_now(),
+            ended_at=_now(),
+            error_type=type(exc).__name__,
+            error_message=str(exc),
+            flags=list(getattr(exc, "event_flags", ())),
+        )
+    )
+
+
+# ---------------------------------------------------------------------- spans
+
+
+class Span:
+    """Handle yielded by `span()`. Inactive (records nothing) without a trace context."""
+
+    def __init__(self, ctx: TraceContext | None, event_type: EventType, **fields: Any) -> None:
+        self._ctx = ctx
+        self.event_type = event_type
+        self.event_id: UUID | None = uuid4() if ctx else None
+        self.fields = fields
+        self.output: dict[str, Any] | None = None
+        self.usage: Usage | None = None
+        self.flags: list[str] = []
+        self.caused_by: list[UUID] = []
+        self.metadata: dict[str, Any] = {}
+        self.status = EventStatus.SUCCEEDED
+        self.is_injected = False
+        self.error_type: str | None = None
+        self.error_message: str | None = None
+
+    @property
+    def active(self) -> bool:
+        return self._ctx is not None
+
+    def set_output(self, output: dict[str, Any]) -> None:
+        self.output = output
+
+    def set_usage(self, usage: Usage | None) -> None:
+        self.usage = usage
+
+    def set_model(self, model_name: str) -> None:
+        self.fields["model_name"] = model_name
+
+    def add_flag(self, flag: str) -> None:
+        if flag not in self.flags:
+            self.flags.append(flag)
+
+    def add_caused_by(self, ids: Iterable[UUID]) -> None:
+        for i in ids:
+            if i not in self.caused_by:
+                self.caused_by.append(i)
+
+    def update_metadata(self, **values: Any) -> None:
+        self.metadata.update(values)
+
+    def mark_injected(self, metadata: Mapping[str, Any]) -> None:
+        self.is_injected = True
+        self.add_flag("injected")
+        self.metadata.update(metadata)
+
+    def fail(self, error_type: str, message: str, flags: Iterable[str] = ()) -> None:
+        self.status = EventStatus.FAILED
+        self.error_type, self.error_message = error_type, message
+        for f in flags:
+            self.add_flag(f)
+
+    def _to_event(self, started_at: datetime) -> Event:
+        assert self._ctx is not None and self.event_id is not None
+        return self._ctx.new_event(
+            self.event_type,
+            self.status,
+            event_id=self.event_id,
+            started_at=started_at,
+            ended_at=_now(),
+            input_payload=self.fields.pop("input", None),
+            output_payload=self.output,
+            usage=self.usage,
+            flags=list(self.flags),
+            caused_by_event_ids=list(self.caused_by),
+            metadata=dict(self.metadata),
+            is_injected=self.is_injected,
+            error_type=self.error_type,
+            error_message=self.error_message,
+            **self.fields,
+        )
+
+
+@contextmanager
+def span(
+    event_type: EventType,
+    *,
+    input: dict[str, Any] | None = None,
+    tool_name: str | None = None,
+    model_name: str | None = None,
+    caused_by: Iterable[UUID] = (),
+    metadata: dict[str, Any] | None = None,
+) -> Iterator[Span]:
+    ctx = current_context()
+    sp = Span(ctx, event_type, input=input, tool_name=tool_name, model_name=model_name)
+    sp.add_caused_by(caused_by)
+    sp.metadata.update(metadata or {})
+    if ctx is None:
+        yield sp
+        return
+    frame = ctx.current_agent
+    if frame is not None and frame.pending_next_span is not None and event_type is not EventType.INJECTED_FAULT:
+        sp.mark_injected(frame.pending_next_span)
+        frame.pending_next_span = None
+    started = _now()
+    ctx._spans.append(sp)
+    try:
+        yield sp
+    except BaseException as exc:
+        sp.fail(type(exc).__name__, str(exc), getattr(exc, "event_flags", ()))
+        raise
+    finally:
+        ctx._spans.pop()
+        ctx.emit(sp._to_event(started))
+
+
+def note_consumed(event_ids: Iterable[UUID | None]) -> None:
+    ctx = current_context()
+    frame = ctx.current_agent if ctx else None
+    if frame is None:
+        return
+    for i in event_ids:
+        if i is not None and i not in frame.consumed:
+            frame.consumed.append(i)
+
+
+def last_event_id(event_type: EventType) -> UUID | None:
+    ctx = current_context()
+    return ctx._last_ids.get(event_type) if ctx else None
+
+
+def mark_injected(metadata: Mapping[str, Any], *, target: Literal["current", "next_span"] = "current") -> None:
+    """Mark the altered step injected.
+
+    current: the innermost open span, or (outside spans) this agent's state_update and
+    agent_completed. next_span: the next span this agent opens (e.g. the memory_save of a
+    poisoned fact).
+    """
+    ctx = current_context()
+    if ctx is None:
+        return
+    frame = ctx.current_agent
+    if target == "next_span":
+        if frame is not None:
+            frame.pending_next_span = dict(metadata)
+        return
+    if ctx._spans:
+        ctx._spans[-1].mark_injected(metadata)
+    elif frame is not None:
+        frame.injected = {**(frame.injected or {}), **metadata}
+
+
+# ------------------------------------------------------------------ decorators
+
+
+def traced_node(
+    agent_name: str, *, reads: Iterable[str] | None = None, writes: Iterable[str] = ()
+) -> Callable[[Callable[[Mapping[str, Any]], dict[str, Any]]], Callable[..., dict[str, Any]]]:
+    """Wrap a LangGraph node: agent_started → spans → state_update → agent_completed.
+
+    `reads` narrows which `_provenance` fields become the agent_started's caused_by
+    (default: all). `writes` names fields this node is responsible for even when the update
+    omits them (so a removed field still points at its producer).
+    """
+    read_fields = tuple(reads) if reads is not None else None
+    write_fields = tuple(writes)
+
+    def decorate(fn: Callable[[Mapping[str, Any]], dict[str, Any]]) -> Callable[..., dict[str, Any]]:
+        @functools.wraps(fn)
+        def wrapper(state: Mapping[str, Any], config: Mapping[str, Any] | None = None) -> dict[str, Any]:
+            ctx = current_context()
+            token = None
+            if ctx is None and config is not None:
+                ctx = (config.get("configurable") or {}).get("trace")
+                if ctx is not None:
+                    token = _CTX.set(ctx)
+            if ctx is None:
+                return fn(state)
+            provenance: dict[str, str] = dict(state.get("_provenance") or {})
+            fields = read_fields if read_fields is not None else tuple(provenance)
+            caused: list[UUID] = []
+            for f in fields:
+                if f in provenance and UUID(provenance[f]) not in caused:
+                    caused.append(UUID(provenance[f]))
+            visible = {k: v for k, v in state.items() if k != "_provenance" and (read_fields is None or k in read_fields or k == "task")}
+            frame = _AgentFrame(agent_name, started_id=uuid4(), completed_id=uuid4())
+            started_at = _now()
+            ctx.emit(
+                ctx.new_event(
+                    EventType.AGENT_STARTED,
+                    EventStatus.STARTED,
+                    event_id=frame.started_id,
+                    agent_name=agent_name,
+                    node_name=agent_name,
+                    caused_by_event_ids=caused,
+                    input_payload={"state": visible},
+                    started_at=started_at,
+                )
+            )
+            ctx._agents.append(frame)
+            try:
+                try:
+                    update = fn(state)
+                except BaseException as exc:
+                    ctx.emit(
+                        ctx.new_event(
+                            EventType.AGENT_COMPLETED,
+                            EventStatus.FAILED,
+                            event_id=frame.completed_id,
+                            caused_by_event_ids=list(frame.consumed),
+                            started_at=started_at,
+                            ended_at=_now(),
+                            error_type=type(exc).__name__,
+                            error_message=str(exc),
+                            flags=list(getattr(exc, "event_flags", ())),
+                        )
+                    )
+                    raise
+                injected = frame.injected
+                ctx.emit(
+                    ctx.new_event(
+                        EventType.STATE_UPDATE,
+                        EventStatus.SUCCEEDED,
+                        output_payload=update,
+                        ended_at=_now(),
+                        is_injected=injected is not None,
+                        flags=["injected"] if injected else [],
+                        metadata=dict(injected or {}),
+                    )
+                )
+                ctx.emit(
+                    ctx.new_event(
+                        EventType.AGENT_COMPLETED,
+                        EventStatus.SUCCEEDED,
+                        event_id=frame.completed_id,
+                        caused_by_event_ids=list(frame.consumed),
+                        started_at=started_at,
+                        ended_at=_now(),
+                        output_payload={"updated_fields": sorted(update)},
+                        is_injected=injected is not None,
+                        flags=["injected"] if injected else [],
+                        metadata=dict(injected or {}),
+                    )
+                )
+            finally:
+                ctx._agents.pop()
+                if token is not None:
+                    _CTX.reset(token)
+            for key in set(update) | set(write_fields):
+                provenance[key] = str(frame.completed_id)
+            return {**update, "_provenance": provenance}
+
+        return wrapper
+
+    return decorate
+
+
+def traced_tool(tool_name: str) -> Callable[[Callable[P, R]], Callable[P, R]]:
+    def decorate(fn: Callable[P, R]) -> Callable[P, R]:
+        @functools.wraps(fn)
+        def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
+            with span(EventType.TOOL_CALL, tool_name=tool_name, input={"args": list(args), "kwargs": kwargs}) as sp:
+                try:
+                    result = fn(*args, **kwargs)
+                except Exception:
+                    sp.add_flag("tool_exception")
+                    raise
+                sp.set_output({"result": result})
+                return result
+
+        return wrapper
+
+    return decorate
+
+
+__all__ = [
+    "InMemoryRecorder",
+    "Span",
+    "TraceContext",
+    "current_context",
+    "finish_run",
+    "get_recorder",
+    "last_event_id",
+    "mark_injected",
+    "note_consumed",
+    "record_error",
+    "set_recorder",
+    "span",
+    "start_run",
+    "trace_config",
+    "traced_node",
+    "traced_tool",
+]
