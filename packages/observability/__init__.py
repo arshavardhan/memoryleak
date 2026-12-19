@@ -1,10 +1,7 @@
-"""DEV-ONLY STAND-IN for the backend's `observability` package (contract sections 4, 7, 9).
+"""Observability: trace context, recorders, spans and the LangGraph node/tool decorators.
 
-Delete `stubs/backend/` when merging. Every name and signature used by the AI-agent
-packages is listed in docs/agents/integration-notes.md ("Observability API the agents use");
-the backend's real implementation must provide the same names and behaviour.
-
-Linking rules implemented here follow contract section 7 ("Event linking rules").
+The contract's event linking rules (section 7) are implemented once, here. Signatures beyond the
+contract are recorded in docs/adr/0002-agent-runtime-tracing-extensions.md.
 """
 
 from __future__ import annotations
@@ -22,7 +19,7 @@ from uuid import UUID, uuid4
 from pydantic_core import to_jsonable_python
 
 from shared.models import Dependency, Event, EventStatus, EventType, RunStatus, Usage
-from shared.ports import EventRecorder
+from shared.ports import EventRecorder, EventRepository
 from shared.redaction import redact
 
 P = ParamSpec("P")
@@ -35,26 +32,57 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
-def _jsonable(value: Any) -> Any:
-    return redact(to_jsonable_python(value), MAX_PAYLOAD_CHARS)
+def prepare_event(event: Event, max_chars: int = MAX_PAYLOAD_CHARS) -> Event:
+    """JSON-safe, redacted, size-limited payloads: every recorder calls this before storing."""
+
+    def clean(value: Any) -> Any:
+        return None if value is None else redact(to_jsonable_python(value), max_chars)
+
+    return event.model_copy(
+        update={
+            "input_payload": clean(event.input_payload),
+            "output_payload": clean(event.output_payload),
+            "metadata": clean(event.metadata) or {},
+            "error_message": clean(event.error_message),
+        }
+    )
 
 
 # ------------------------------------------------------------------- recorders
 
 
+class RepositoryRecorder:
+    """The production recorder: redact, then `EventRepository.append` (assigns the sequence)."""
+
+    def __init__(self, events: EventRepository, max_chars: int = MAX_PAYLOAD_CHARS) -> None:
+        self._events = events
+        self._max_chars = max_chars
+
+    def record(self, event: Event) -> Event:
+        return self._events.append(prepare_event(event, self._max_chars))
+
+
+class NoOpRecorder:
+    """Records nothing (instrumented code running outside MEMORY LEAK)."""
+
+    def record(self, event: Event) -> Event:
+        return event
+
+
 class InMemoryRecorder:
     """EventRecorder that keeps events in memory (tests, fakes, fixtures)."""
 
-    def __init__(self) -> None:
+    def __init__(self, max_chars: int = MAX_PAYLOAD_CHARS) -> None:
         self._lock = threading.Lock()
         self._events: list[Event] = []
         self._next: dict[UUID, int] = {}
+        self._max_chars = max_chars
 
     def record(self, event: Event) -> Event:
         with self._lock:
             seq = self._next.get(event.run_id, 1)
             self._next[event.run_id] = seq + 1
-            stored = event.model_copy(update={"sequence": seq})
+            stored = prepare_event(event, self._max_chars).model_copy(update={"sequence": seq})
             self._events.append(stored)
             return stored
 
@@ -113,15 +141,7 @@ class TraceContext:
         return self._agents[-1] if self._agents else None
 
     def emit(self, event: Event) -> Event:
-        stored = self.recorder.record(
-            event.model_copy(
-                update={
-                    "input_payload": _jsonable(event.input_payload),
-                    "output_payload": _jsonable(event.output_payload),
-                    "metadata": _jsonable(event.metadata),
-                }
-            )
-        )
+        stored = self.recorder.record(event)
         self._last_ids[stored.event_type] = stored.event_id
         if stored.status is EventStatus.FAILED and stored.event_type is not EventType.RUN_COMPLETED:
             self.last_failed_event_id = stored.event_id
@@ -407,7 +427,11 @@ def traced_node(
             for f in fields:
                 if f in provenance and UUID(provenance[f]) not in caused:
                     caused.append(UUID(provenance[f]))
-            visible = {k: v for k, v in state.items() if k != "_provenance" and (read_fields is None or k in read_fields or k == "task")}
+            visible = {
+                k: v
+                for k, v in state.items()
+                if k != "_provenance" and (read_fields is None or k in read_fields or k == "task")
+            }
             frame = _AgentFrame(agent_name, started_id=uuid4(), completed_id=uuid4())
             started_at = _now()
             ctx.emit(
@@ -500,6 +524,8 @@ def traced_tool(tool_name: str) -> Callable[[Callable[P, R]], Callable[P, R]]:
 
 __all__ = [
     "InMemoryRecorder",
+    "NoOpRecorder",
+    "RepositoryRecorder",
     "Span",
     "TraceContext",
     "current_context",
@@ -508,6 +534,7 @@ __all__ = [
     "last_event_id",
     "mark_injected",
     "note_consumed",
+    "prepare_event",
     "record_error",
     "set_recorder",
     "span",
