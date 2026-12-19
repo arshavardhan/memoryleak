@@ -91,11 +91,23 @@ if (Test-Path ".env") {
     Copy-Item ".env" $backup
     Write-Host "Existing .env backed up to $backup"
 }
-(Get-Content ".env.ollama.example") `
-    -replace '^CHAT_MODEL=.*', "CHAT_MODEL=$ChatModel" `
-    -replace '^EMBEDDING_MODEL=.*', "EMBEDDING_MODEL=$EmbeddingModel" `
-    -replace '^EMBEDDING_DIMENSIONS=.*', "EMBEDDING_DIMENSIONS=$EmbeddingDimensions" |
-    Set-Content -Encoding ascii ".env"
+# Same values as .env.ollama.example, embedded so this script needs no other file.
+$envLines = @(
+    "# MEMORY LEAK on a local Ollama (written by scripts\setup_ollama.ps1)",
+    "MEMORY_LEAK_HOME=~/.memoryleak-ollama",
+    "LLM_BASE_URL=http://localhost:11434/v1",
+    "LLM_API_KEY=ollama",
+    "CHAT_MODEL=$ChatModel",
+    "EMBEDDING_MODEL=$EmbeddingModel",
+    "EMBEDDING_DIMENSIONS=$EmbeddingDimensions",
+    "MEMORY_BACKEND=sqlite",
+    "API_HOST=127.0.0.1",
+    "API_PORT=8000",
+    "DEFAULT_PROJECT_ID=demo",
+    "MAX_PAYLOAD_CHARS=20000",
+    "LLM_TIMEOUT_SECONDS=300"
+)
+Set-Content -Encoding ascii -Path ".env" -Value $envLines
 Get-Content ".env" | Select-String -Pattern '^(MEMORY_LEAK_HOME|LLM_BASE_URL|CHAT_MODEL|EMBEDDING_MODEL|EMBEDDING_DIMENSIONS|LLM_TIMEOUT_SECONDS)='
 
 # ------------------------------------------------------------ 5. Python env, locked install
