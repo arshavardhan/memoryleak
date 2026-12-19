@@ -2,6 +2,9 @@
 
 Fully offline: no API key, no cloud. One command.
 
+**Windows, one click:** double-click `install.cmd` in the project folder (uses `qwen2.5:3b`,
+about 2.2 GB of downloads, suited to CPU-only laptops), then `start.cmd` to run the API.
+
 **Windows** (PowerShell, from the repo folder):
 
 ```powershell
