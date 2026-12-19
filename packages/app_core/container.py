@@ -1,0 +1,125 @@
+"""`build_container(settings)`: the ONE composition root (API, MCP server, CLI and tests)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from sqlalchemy import Engine, text
+
+import observability
+from agent_runtime import OpenAICompatibleChatModel, RuntimeDeps, load_dataset, run_workflow
+from analytics import run_analytics
+from app_core.models import Health
+from app_core.services import MemoryQueryService, QueryService, RunService
+from app_core.version import VERSION
+from causal_analysis import analyze_run, build_graph
+from event_store import (
+    SqlEventRepository,
+    SqlPricingRepository,
+    SqlRunRepository,
+    create_engine_for,
+    current_revision,
+    migrate,
+)
+from memory import make_memory_service
+from memory.scope import validate_scope
+from replay import build_replay
+from shared.models import Scope
+from shared.ports import ChatModel, EmbeddingProvider, MemoryService
+from shared.settings import Settings
+
+
+@dataclass
+class Container:
+    settings: Settings
+    engine: Engine
+    runs: SqlRunRepository
+    events: SqlEventRepository
+    pricing: SqlPricingRepository
+    recorder: observability.RepositoryRecorder
+    chat: ChatModel
+    memory: MemoryService
+    run_service: RunService
+    query_service: QueryService
+    memory_query_service: MemoryQueryService
+    _closed: bool = field(default=False, repr=False)
+
+    def health(self) -> Health:
+        try:
+            with self.engine.connect() as c:
+                c.execute(text("SELECT 1"))
+            database = f"ok (schema {current_revision(self.engine)})"
+            status = "ok"
+        except Exception as exc:  # reported, not swallowed: health must answer even when the DB is broken
+            database, status = f"error: {type(exc).__name__}", "degraded"
+        return Health(
+            status=status,
+            database=database,
+            memory_backend=self.settings.MEMORY_BACKEND,
+            memory_fallback=self.memory.is_fallback,
+            llm_configured=self.settings.llm_configured,
+            version=VERSION,
+        )
+
+    def close(self) -> None:
+        if not self._closed:
+            self.run_service.shutdown(wait=True)
+            self.engine.dispose()
+            self._closed = True
+
+
+def build_container(
+    settings: Settings,
+    *,
+    chat: ChatModel | None = None,
+    embedder: EmbeddingProvider | None = None,
+    migrate_db: bool = True,
+) -> Container:
+    """Wire everything. `chat`/`embedder` default to the OpenAI-compatible adapters; tests pass fakes."""
+    engine = create_engine_for(settings)
+    if migrate_db:
+        migrate(engine, settings.EMBEDDING_DIMENSIONS)
+    runs, events, pricing = SqlRunRepository(engine), SqlEventRepository(engine), SqlPricingRepository(engine)
+    recorder = observability.RepositoryRecorder(events, settings.MAX_PAYLOAD_CHARS)
+    observability.set_recorder(recorder)  # the SDK's default recorder in this process
+    chat_model = chat or OpenAICompatibleChatModel.from_settings(settings)
+    memory = make_memory_service(settings, engine, recorder, embedder)
+    runtime = RuntimeDeps(runs=runs, chat=chat_model, memory=memory, recorder=recorder)
+
+    def execute(run_id: object) -> None:
+        run_workflow(run_id, runtime)  # type: ignore[arg-type]
+
+    run_service = RunService(
+        runs,
+        events,
+        execute,
+        analyze_run,
+        default_project=settings.DEFAULT_PROJECT_ID,
+        default_task=load_dataset().default_task,
+    )
+    query_service = QueryService(
+        runs,
+        events,
+        pricing.get,
+        build_graph=build_graph,
+        build_replay=build_replay,
+        run_analytics=run_analytics,
+        default_project=settings.DEFAULT_PROJECT_ID,
+    )
+
+    def check_scope(scope: Scope) -> Scope:
+        return validate_scope(scope)
+
+    return Container(
+        settings=settings,
+        engine=engine,
+        runs=runs,
+        events=events,
+        pricing=pricing,
+        recorder=recorder,
+        chat=chat_model,
+        memory=memory,
+        run_service=run_service,
+        query_service=query_service,
+        memory_query_service=MemoryQueryService(memory, check_scope),
+    )

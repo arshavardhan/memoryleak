@@ -140,27 +140,23 @@ def new_id() -> UUID:
 
 
 def sqlite_engine(path: str, dimensions: int) -> Any:
-    """A SQLAlchemy engine like the backend's event_store one: WAL, busy_timeout, FKs,
-    sqlite-vec loaded on every connection, memory tables created from `memory_ddl`."""
-    import sqlite_vec
-    from sqlalchemy import create_engine, event, text
+    """The production engine factory on a temp file, migrated to head (all tables)."""
+    from event_store import build_engine, migrate
 
-    from memory.storage.schema import memory_ddl
-
-    engine = create_engine(f"sqlite:///{path}")
-
-    @event.listens_for(engine, "connect")
-    def _on_connect(dbapi_conn: Any, _: Any) -> None:
-        dbapi_conn.enable_load_extension(True)
-        sqlite_vec.load(dbapi_conn)
-        dbapi_conn.enable_load_extension(False)
-        cur = dbapi_conn.cursor()
-        cur.execute("PRAGMA journal_mode=WAL")
-        cur.execute("PRAGMA busy_timeout=5000")
-        cur.execute("PRAGMA foreign_keys=ON")
-        cur.close()
-
-    with engine.begin() as c:
-        for stmt in memory_ddl(dimensions):
-            c.execute(text(stmt))
+    engine = build_engine(path)
+    migrate(engine, dimensions)
     return engine
+
+
+def fake_container(home: Any, *, dims: int = 16, **settings: Any) -> Any:
+    """A real container (SQLite, migrations, services) with the fake chat model and embedder."""
+    from agent_runtime.fakes import demo_chat_model
+    from app_core import build_container
+    from memory import FakeEmbeddingProvider
+    from shared.settings import Settings
+
+    cfg = Settings(MEMORY_LEAK_HOME=home, EMBEDDING_DIMENSIONS=dims, _env_file=None, **settings)  # type: ignore[call-arg]
+    return build_container(cfg, chat=demo_chat_model(), embedder=FakeEmbeddingProvider(dims))
+
+
+POISON = {"kind": "memory_poison", "target_agent": "research"}

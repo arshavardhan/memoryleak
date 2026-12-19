@@ -12,7 +12,7 @@ from agent_runtime.dataset import Dataset, fact_key, load_dataset
 from agent_runtime.graph import build_graph
 from failure_injection import FaultKind, FaultPlan
 from shared.models import Run, RunStatus, Scope
-from shared.ports import ChatModel, MemoryService, RunRepository
+from shared.ports import ChatModel, EventRecorder, MemoryService, RunRepository
 
 log = logging.getLogger(__name__)
 
@@ -24,6 +24,7 @@ class RuntimeDeps:
     runs: RunRepository
     chat: ChatModel
     memory: MemoryService
+    recorder: EventRecorder | None = None  # None: observability.get_recorder() (see ADR 0002)
 
 
 def scope_for(run: Run) -> Scope:
@@ -59,11 +60,13 @@ def run_workflow(run_id: UUID, deps: RuntimeDeps, *, dataset: Dataset | None = N
             run_id,
             run.project_id,
             input={
+                "task": run.task,
                 "state": initial,
                 "faults": [f.model_dump(mode="json") for f in run.faults],
                 "is_sandbox": run.is_sandbox,
                 "scope": scope.model_dump(),
             },
+            recorder=deps.recorder,
         )
         plan = FaultPlan.from_specs(run.faults, defaults=fault_defaults(data, run.task))
         graph = build_graph(deps.chat, deps.memory, scope, data, plan)
