@@ -8,7 +8,7 @@ from uuid import UUID, uuid4
 import pytest
 
 from agent_runtime import RuntimeDeps, run_workflow
-from agent_runtime.fakes import PLAN, demo_chat_model, faithful_analysis
+from agent_runtime.fakes import PLAN, _analysis_input, demo_chat_model, faithful_analysis
 from agent_runtime.llm import FakeChatModel
 from ml_testing import FakeRunRepository, RunResult, WorkflowHarness
 from shared.models import EventStatus, EventType, FaultKind, FaultSpec, RunStatus
@@ -243,3 +243,29 @@ def test_repository_failure_never_raises() -> None:
             raise RuntimeError("db down")
 
     run_workflow(uuid4(), RuntimeDeps(Broken(), demo_chat_model(), WorkflowHarness().memory))
+
+
+def test_correct_facts_but_wrong_choice_now_fails_the_judgement_check() -> None:
+    """Every quoted value is true, but the pick breaks the selection rule: the run must fail."""
+
+    def poor_judgement(messages: list[dict[str, Any]]) -> dict[str, Any]:
+        out = faithful_analysis(messages)
+        out["recommended_scooter"] = "zippa-city"  # within budget, shorter range
+        out["claims"] = [
+            c
+            for c in out["claims"]
+            if not c["fact_key"].startswith("scooter:volta-x1:") or c["fact_key"].endswith(("price_inr", "range_km"))
+        ]
+        facts = {f["fact_key"]: f["content"] for f in _analysis_input(messages)["facts"]}
+        out["claims"] += [
+            {"fact_key": f"scooter:zippa-city:{f}", "value": facts[f"scooter:zippa-city:{f}"].rpartition(": ")[2]}
+            for f in ("top_speed_kmph", "charging_hours", "service_centres_bengaluru")
+        ]
+        return out
+
+    r = WorkflowHarness(chat=FakeChatModel({"Plan": PLAN, "Recommendation": poor_judgement})).run()
+    result = r.one(E.VALIDATION_RESULT)
+    assert r.run.status is RunStatus.FAILED
+    assert result.output_payload["failed_claims"] == [
+        {"fact_key": "recommendation", "expected": "volta-x1", "actual": "zippa-city"}
+    ]

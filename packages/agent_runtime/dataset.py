@@ -46,6 +46,7 @@ class Dataset(BaseModel):
     notice: str
     default_task: str
     default_budget_inr: int
+    selection_rule: str
     scooters: list[Scooter]
 
     def by_slug(self) -> dict[str, Scooter]:
@@ -55,9 +56,11 @@ class Dataset(BaseModel):
         match = _LAKH.search(task)
         return round(float(match.group(1)) * 100_000) if match else self.default_budget_inr
 
-    def right_answer(self, budget: int) -> Scooter:
-        """Within budget, longest range (the commuter's priority). Exactly one in the demo data."""
+    def right_answer(self, budget: int) -> Scooter | None:
+        """`selection_rule`, in code: within budget, longest range, then most service centres."""
         within = [s for s in self.scooters if s.price_inr <= budget]
+        if not within:
+            return None
         return max(within, key=lambda s: (s.range_km, s.service_centres_bengaluru))
 
 

@@ -4,6 +4,7 @@
   "notice": "Fictional brands and figures, invented for the MEMORY LEAK demo. Not real products.",
   "default_task": "Which electric scooter under ₹1.5 lakh should a Bengaluru commuter buy?",
   "default_budget_inr": 150000,
+  "selection_rule": "Among the scooters whose price_inr is within budget_inr, choose the one with the longest range_km; if two are equal, choose the one with more service_centres_bengaluru.",
   "scooters": [
     {
       "name": "Volta X1",

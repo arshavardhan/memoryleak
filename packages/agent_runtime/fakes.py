@@ -40,7 +40,10 @@ def faithful_analysis(messages: list[dict[str, Any]]) -> dict[str, Any]:
         if parsed:
             by_slug.setdefault(parsed[0], {})[parsed[1]] = fact_value(content)
     within = [s for s, f in by_slug.items() if "price_inr" in f and float(f["price_inr"]) <= budget]
-    best = max(within, key=lambda s: float(by_slug[s].get("range_km", "0")))
+    best = max(
+        within,
+        key=lambda s: (float(by_slug[s].get("range_km", "0")), float(by_slug[s].get("service_centres_bengaluru", "0"))),
+    )
     claims = [
         {"fact_key": f"scooter:{slug}:{field}", "value": fields[field]}
         for slug, fields in sorted(by_slug.items())

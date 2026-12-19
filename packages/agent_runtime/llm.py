@@ -83,7 +83,12 @@ class OpenAICompatibleChatModel:
 
     @classmethod
     def from_settings(cls, settings: Settings) -> OpenAICompatibleChatModel:
-        return cls(settings.CHAT_MODEL, base_url=settings.LLM_BASE_URL, api_key=settings.api_key)
+        return cls(
+            settings.CHAT_MODEL,
+            base_url=settings.LLM_BASE_URL,
+            api_key=settings.api_key,
+            timeout_s=settings.LLM_TIMEOUT_SECONDS,
+        )
 
     def complete_json(
         self, messages: list[dict[str, Any]], schema: type[BaseModel]

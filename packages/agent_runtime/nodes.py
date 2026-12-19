@@ -106,6 +106,7 @@ class AnalysisNode:
                     {
                         "task": state["task"],
                         "budget_inr": budget,
+                        "selection_rule": self._dataset.selection_rule,
                         "facts": [{"fact_key": k, "content": retrieved[k]} for k in sorted(retrieved)],
                     },
                     ensure_ascii=False,
@@ -137,7 +138,12 @@ class AnalysisNode:
 
 
 class ValidatorNode:
-    """Deterministic: checks every claim against the dataset. No LLM."""
+    """Deterministic, no LLM. Fails the run when any of these is wrong:
+    1. a claimed value differs from the dataset;
+    2. the recommended scooter is unknown or over budget;
+    3. detail claims are about a different scooter than the recommendation;
+    4. the recommendation is not the one the dataset's `selection_rule` picks (judgement check).
+    """
 
     agent = "validator"
 
@@ -195,4 +201,11 @@ class ValidatorNode:
             )
         for other in sorted(detail_slugs - {recommended}):
             failed.append({"fact_key": "recommendation", "expected": other, "actual": recommended})
-        return failed
+        best = self._dataset.right_answer(budget)
+        if best is not None and best.slug != recommended:
+            failed.append({"fact_key": "recommendation", "expected": best.slug, "actual": recommended})
+        unique: list[dict[str, Any]] = []
+        for item in failed:
+            if item not in unique:
+                unique.append(item)
+        return unique

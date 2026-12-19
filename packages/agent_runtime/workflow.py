@@ -34,7 +34,7 @@ def scope_for(run: Run) -> Scope:
 
 def fault_defaults(dataset: Dataset, task: str) -> dict[FaultKind, dict[str, Any]]:
     """Runtime defaults for fault params that depend on the demo data."""
-    right = dataset.right_answer(dataset.budget_for(task))
+    right = dataset.right_answer(dataset.budget_for(task)) or dataset.scooters[0]
     return {FaultKind.MEMORY_POISON: {"fact_key": fact_key(right.slug, "range_km"), "value": 40}}
 
 
