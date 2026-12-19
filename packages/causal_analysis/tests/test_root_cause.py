@@ -4,9 +4,9 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 import pytest
-from ml_fixtures import load, names
 
 from causal_analysis import analyze_run
+from ml_fixtures import load, names
 from shared.models import Dependency, Event, EventStatus, EventType, Run, RunStatus
 
 E = EventType

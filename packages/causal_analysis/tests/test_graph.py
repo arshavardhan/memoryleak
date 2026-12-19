@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 import pytest
-from ml_fixtures import load, names
 
 from causal_analysis import analyze_run, build_graph
+from ml_fixtures import load, names
 from shared.models import EventType, RunGraph
 
 

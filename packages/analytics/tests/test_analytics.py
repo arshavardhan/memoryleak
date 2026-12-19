@@ -4,9 +4,9 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
-from ml_fixtures import load, names
 
 from analytics import run_analytics
+from ml_fixtures import load, names
 from shared.models import Event, EventStatus, EventType, Pricing, Run, RunStatus, Usage
 
 PRICE = Pricing(
