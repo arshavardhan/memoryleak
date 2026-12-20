@@ -101,9 +101,9 @@ describe('OverviewPage', () => {
   it('renders stat cards and runs table in fixture mode', async () => {
     wrap(<OverviewPage />);
     expect(await screen.findByText('Overview')).toBeInTheDocument();
-    expect(await screen.findByText('Key Metrics')).toBeInTheDocument();
-    expect(await screen.findByText('Usage Analytics')).toBeInTheDocument();
-    expect(await screen.findByText('Recent Executions')).toBeInTheDocument();
+    expect(await screen.findByText('Token Usage Comparison')).toBeInTheDocument();
+    expect(await screen.findByText('Estimated Cost Comparison')).toBeInTheDocument();
+    expect(await screen.findByText('Plugin Comparison')).toBeInTheDocument();
     expect(
       (await screen.findAllByText(/Bengaluru commuter/i)).length,
     ).toBeGreaterThan(0);
