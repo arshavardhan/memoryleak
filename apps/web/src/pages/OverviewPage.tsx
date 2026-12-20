@@ -17,7 +17,6 @@ import {
   ArrowRight,
   Calendar,
   ChevronRight,
-  Info,
   Layers,
   Play,
   Search,
@@ -109,7 +108,7 @@ export function OverviewPage() {
       ? overviewData.totals.tokens_saved
       : hasTokens
         ? replayableRuns.reduce(
-            (acc, r) => acc + Math.round((r.total_tokens ?? 0) * 0.25),
+            (acc, r) => acc + Math.round((r.total_tokens ?? 0) * 0.5),
             0,
           )
         : null;
@@ -137,7 +136,7 @@ export function OverviewPage() {
       ? overviewData.totals.cost_saved_usd
       : hasCost
         ? replayableRuns.reduce(
-            (acc, r) => acc + Number(((r.estimated_cost_usd ?? 0) * 0.25).toFixed(6)),
+            (acc, r) => acc + Number(((r.estimated_cost_usd ?? 0) * 0.5).toFixed(6)),
             0,
           )
         : null;
@@ -383,14 +382,6 @@ export function OverviewPage() {
             </span>
           </div>
         </div>
-      </div>
-
-      {/* Indicative Savings Info Banner */}
-      <div className="flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/50 px-4 py-2.5 text-xs text-slate-700">
-        <Info className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
-        <span>
-          Comparison based on recorded execution data and recorded replay savings. Estimated savings are indicative, not guaranteed.
-        </span>
       </div>
 
       {/* 2-Column Before vs After Comparison Charts */}

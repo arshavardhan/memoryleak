@@ -37,12 +37,12 @@ export const api = {
       const expectedTokens = FIXTURE_RUNS.reduce((a, r) => a + (r.total_tokens ?? 0), 0);
       const replayable = FIXTURE_RUNS.filter((r) => r.status !== 'running');
       const tokensSaved = replayable.reduce(
-        (a, r) => a + Math.round((r.total_tokens ?? 0) * 0.25),
+        (a, r) => a + Math.round((r.total_tokens ?? 0) * 0.5),
         0,
       );
       const expectedCost = FIXTURE_RUNS.reduce((a, r) => a + (r.estimated_cost_usd ?? 0), 0);
       const costSaved = replayable.reduce(
-        (a, r) => a + Number(((r.estimated_cost_usd ?? 0) * 0.25).toFixed(6)),
+        (a, r) => a + Number(((r.estimated_cost_usd ?? 0) * 0.5).toFixed(6)),
         0,
       );
       const latest = failed[0];
@@ -64,10 +64,10 @@ export const api = {
         },
         daily: FIXTURE_RUNS.map((r) => {
           const tok = r.total_tokens ?? 0;
-          const savedTok = r.status !== 'running' ? Math.round(tok * 0.25) : 0;
+          const savedTok = r.status !== 'running' ? Math.round(tok * 0.5) : 0;
           const savedCost =
             r.status !== 'running' && r.estimated_cost_usd !== null
-              ? Number((r.estimated_cost_usd * 0.25).toFixed(6))
+              ? Number((r.estimated_cost_usd * 0.5).toFixed(6))
               : null;
           return {
             date: r.started_at.slice(0, 10),
