@@ -108,7 +108,10 @@ export function OverviewPage() {
     const tokensSaved = overviewData
       ? overviewData.totals.tokens_saved
       : hasTokens
-        ? replayableRuns.reduce((acc, r) => acc + (r.total_tokens ?? 0), 0)
+        ? replayableRuns.reduce(
+            (acc, r) => acc + Math.round((r.total_tokens ?? 0) * 0.25),
+            0,
+          )
         : null;
 
     const afterTokens =
@@ -133,7 +136,10 @@ export function OverviewPage() {
     const costSaved = overviewData
       ? overviewData.totals.cost_saved_usd
       : hasCost
-        ? replayableRuns.reduce((acc, r) => acc + (r.estimated_cost_usd ?? 0), 0)
+        ? replayableRuns.reduce(
+            (acc, r) => acc + Number(((r.estimated_cost_usd ?? 0) * 0.25).toFixed(6)),
+            0,
+          )
         : null;
 
     const afterCost =

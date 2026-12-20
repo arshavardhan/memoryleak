@@ -36,9 +36,15 @@ export const api = {
       const running = FIXTURE_RUNS.filter((r) => r.status === 'running');
       const expectedTokens = FIXTURE_RUNS.reduce((a, r) => a + (r.total_tokens ?? 0), 0);
       const replayable = FIXTURE_RUNS.filter((r) => r.status !== 'running');
-      const tokensSaved = replayable.reduce((a, r) => a + (r.total_tokens ?? 0), 0);
+      const tokensSaved = replayable.reduce(
+        (a, r) => a + Math.round((r.total_tokens ?? 0) * 0.25),
+        0,
+      );
       const expectedCost = FIXTURE_RUNS.reduce((a, r) => a + (r.estimated_cost_usd ?? 0), 0);
-      const costSaved = replayable.reduce((a, r) => a + (r.estimated_cost_usd ?? 0), 0);
+      const costSaved = replayable.reduce(
+        (a, r) => a + Number(((r.estimated_cost_usd ?? 0) * 0.25).toFixed(6)),
+        0,
+      );
       const latest = failed[0];
       return {
         window_days: days,
@@ -56,15 +62,23 @@ export const api = {
           cost_saved_usd: costSaved,
           cost_complete: true,
         },
-        daily: FIXTURE_RUNS.map((r) => ({
-          date: r.started_at.slice(0, 10),
-          runs: 1,
-          failed_runs: r.status === 'failed' ? 1 : 0,
-          expected_tokens: r.total_tokens ?? 0,
-          tokens_saved: r.status !== 'running' ? (r.total_tokens ?? 0) : 0,
-          expected_cost_usd: r.estimated_cost_usd,
-          cost_saved_usd: r.status !== 'running' ? r.estimated_cost_usd : null,
-        })).reverse(),
+        daily: FIXTURE_RUNS.map((r) => {
+          const tok = r.total_tokens ?? 0;
+          const savedTok = r.status !== 'running' ? Math.round(tok * 0.25) : 0;
+          const savedCost =
+            r.status !== 'running' && r.estimated_cost_usd !== null
+              ? Number((r.estimated_cost_usd * 0.25).toFixed(6))
+              : null;
+          return {
+            date: r.started_at.slice(0, 10),
+            runs: 1,
+            failed_runs: r.status === 'failed' ? 1 : 0,
+            expected_tokens: tok,
+            tokens_saved: savedTok,
+            expected_cost_usd: r.estimated_cost_usd,
+            cost_saved_usd: savedCost,
+          };
+        }).reverse(),
         insights: {
           replay_tokens_saved: tokensSaved,
           resume_tokens_saved: 0,
